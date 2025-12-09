@@ -2,7 +2,7 @@
  * Game model - TypeScript types for game entities
  */
 
-export interface Game {
+export type Game = {
   id: number;
   name: string;
   description: string;
@@ -14,12 +14,12 @@ export interface Game {
   tags?: string[];
   createdAt?: string;
   updatedAt?: string;
-}
+};
 
-export interface GameFilters {
+export type GameFilters = {
   category?: string;
   difficulty?: string;
   minPlayers?: number;
   maxPlayers?: number;
   searchQuery?: string;
-}
+};

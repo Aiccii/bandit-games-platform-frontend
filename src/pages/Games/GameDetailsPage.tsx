@@ -177,4 +177,4 @@ function GameDetailsPage() {
   );
 }
 
-export default GameDetailsPage;
+export { GameDetailsPage };

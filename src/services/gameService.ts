@@ -4,7 +4,7 @@
  */
 
 import api from './api';
-import { Game } from '../model/Game';
+import type { Game } from '../model/Game';
 
 /**
  * Fetch all available games from the backend
