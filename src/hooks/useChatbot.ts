@@ -1,73 +1,102 @@
 /**
  * useChatbot Hook - Custom hook for chatbot functionality
- * Manages conversation state and API communication
+ * Manages conversation state and API communication with streaming
  */
 
-import { useState, useCallback } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { sendChatMessage, checkChatbotHealth } from '../services/chatbotService';
+import { useState, useCallback, useRef } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { sendChatMessageStream, checkChatbotHealth } from '../services/chatbotService';
 import type { ChatMessage } from '../model/Chat';
 
 /**
- * Hook to manage chatbot conversation
+ * Hook to manage chatbot conversation with streaming
  */
 export const useChatbot = () => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [streamingContent, setStreamingContent] = useState('');
+  const [isStreaming, setIsStreaming] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   // Health check query
   const healthQuery = useQuery({
     queryKey: ['chatbot-health'],
     queryFn: checkChatbotHealth,
-    staleTime: 30 * 1000, // Check every 30 seconds
-    refetchInterval: 60 * 1000, // Auto-refetch every minute
+    staleTime: 30 * 1000,
+    refetchInterval: 60 * 1000,
   });
 
-  // Send message mutation
-  const sendMessageMutation = useMutation({
-    mutationFn: sendChatMessage,
-    onSuccess: (data) => {
-      setMessages((prev) => [
-        ...prev,
-        { role: 'assistant', content: data.answer },
-      ]);
-    },
-    onError: () => {
-      setMessages((prev) => [
-        ...prev,
-        { role: 'assistant', content: 'Sorry, I encountered an error. Please try again.' },
-      ]);
-    },
-  });
-
-  // Send a message
+  // Send a message with streaming
   const sendMessage = useCallback(
     async (question: string) => {
-      if (!question.trim()) return;
+      if (!question.trim() || isStreaming) return;
 
       // Add user message to state
       const userMessage: ChatMessage = { role: 'user', content: question };
       setMessages((prev) => [...prev, userMessage]);
 
-      // Build conversation history (exclude current message)
+      // Build conversation history
       const conversationHistory = messages.map((msg) => ({
         role: msg.role,
         content: msg.content,
       }));
 
-      // Send to API
-      await sendMessageMutation.mutateAsync({
-        question,
-        conversation_history: conversationHistory,
-        top_k: 5,
-      });
+      // Start streaming
+      setIsStreaming(true);
+      setStreamingContent('');
+
+      await sendChatMessageStream(
+        {
+          question,
+          conversation_history: conversationHistory,
+          top_k: 5,
+        },
+        {
+          onToken: (token) => {
+            setStreamingContent((prev) => prev + token);
+          },
+          onComplete: (fullResponse) => {
+            setMessages((prev) => [
+              ...prev,
+              { role: 'assistant', content: fullResponse },
+            ]);
+            setStreamingContent('');
+            setIsStreaming(false);
+          },
+          onError: () => {
+            setMessages((prev) => [
+              ...prev,
+              { role: 'assistant', content: 'Sorry, I encountered an error. Please try again.' },
+            ]);
+            setStreamingContent('');
+            setIsStreaming(false);
+          },
+        }
+      );
     },
-    [messages, sendMessageMutation]
+    [messages, isStreaming]
   );
+
+  // Stop streaming
+  const stopStreaming = useCallback(() => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    if (streamingContent) {
+      setMessages((prev) => [
+        ...prev,
+        { role: 'assistant', content: streamingContent },
+      ]);
+    }
+    setStreamingContent('');
+    setIsStreaming(false);
+  }, [streamingContent]);
 
   // Clear conversation
   const clearConversation = useCallback(() => {
     setMessages([]);
+    setStreamingContent('');
+    setIsStreaming(false);
   }, []);
 
   // Toggle chat window
@@ -77,11 +106,14 @@ export const useChatbot = () => {
 
   return {
     messages,
+    streamingContent,
     isOpen,
-    isLoading: sendMessageMutation.isPending,
+    isLoading: isStreaming,
+    isStreaming,
     isHealthy: healthQuery.data ?? false,
     isCheckingHealth: healthQuery.isLoading,
     sendMessage,
+    stopStreaming,
     clearConversation,
     toggleChat,
     setIsOpen,

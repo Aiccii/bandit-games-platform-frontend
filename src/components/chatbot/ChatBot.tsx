@@ -1,6 +1,6 @@
 /**
  * ChatBot Component
- * Floating chat widget for platform assistance
+ * Floating chat widget for platform assistance with streaming
  */
 
 import { useState, useRef, useEffect } from 'react';
@@ -12,7 +12,6 @@ import {
   TextField,
   IconButton,
   Slide,
-  CircularProgress,
   Tooltip,
 } from '@mui/material';
 import {
@@ -20,16 +19,20 @@ import {
   Close as CloseIcon,
   Send as SendIcon,
   Delete as DeleteIcon,
+  Stop as StopIcon,
 } from '@mui/icons-material';
 import { useChatbot } from '../../hooks/useChatbot';
 
 export const ChatBot = () => {
   const {
     messages,
+    streamingContent,
     isOpen,
     isLoading,
+    isStreaming,
     isHealthy,
     sendMessage,
+    stopStreaming,
     clearConversation,
     toggleChat,
   } = useChatbot();
@@ -37,10 +40,10 @@ export const ChatBot = () => {
   const [input, setInput] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  // Auto-scroll to bottom when new messages arrive
+  // Auto-scroll to bottom when new messages or streaming content arrives
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+  }, [messages, streamingContent]);
 
   const handleSend = async () => {
     if (!input.trim() || isLoading) return;
@@ -169,22 +172,34 @@ export const ChatBot = () => {
               </Box>
             ))}
 
-            {isLoading && (
+            {isStreaming && streamingContent && (
               <Box sx={{ display: 'flex', justifyContent: 'flex-start' }}>
                 <Paper
                   elevation={1}
                   sx={{
                     p: 1.5,
+                    maxWidth: '80%',
                     borderRadius: 2,
                     bgcolor: 'background.paper',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 1,
                   }}
                 >
-                  <CircularProgress size={16} />
-                  <Typography variant="body2" color="text.secondary">
-                    Thinking...
+                  <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
+                    {streamingContent}
+                    <Box
+                      component="span"
+                      sx={{
+                        display: 'inline-block',
+                        width: 8,
+                        height: 16,
+                        bgcolor: 'primary.main',
+                        ml: 0.5,
+                        animation: 'blink 1s infinite',
+                        '@keyframes blink': {
+                          '0%, 50%': { opacity: 1 },
+                          '51%, 100%': { opacity: 0 },
+                        },
+                      }}
+                    />
                   </Typography>
                 </Paper>
               </Box>
@@ -217,23 +232,39 @@ export const ChatBot = () => {
                   },
                 }}
               />
-              <IconButton
-                color="primary"
-                onClick={handleSend}
-                disabled={!input.trim() || isLoading || !isHealthy}
-                sx={{
-                  bgcolor: 'primary.main',
-                  color: 'white',
-                  '&:hover': {
-                    bgcolor: 'primary.dark',
-                  },
-                  '&.Mui-disabled': {
-                    bgcolor: 'action.disabledBackground',
-                  },
-                }}
-              >
-                <SendIcon />
-              </IconButton>
+              {isStreaming ? (
+                <IconButton
+                  color="error"
+                  onClick={stopStreaming}
+                  sx={{
+                    bgcolor: 'error.main',
+                    color: 'white',
+                    '&:hover': {
+                      bgcolor: 'error.dark',
+                    },
+                  }}
+                >
+                  <StopIcon />
+                </IconButton>
+              ) : (
+                <IconButton
+                  color="primary"
+                  onClick={handleSend}
+                  disabled={!input.trim() || isLoading || !isHealthy}
+                  sx={{
+                    bgcolor: 'primary.main',
+                    color: 'white',
+                    '&:hover': {
+                      bgcolor: 'primary.dark',
+                    },
+                    '&.Mui-disabled': {
+                      bgcolor: 'action.disabledBackground',
+                    },
+                  }}
+                >
+                  <SendIcon />
+                </IconButton>
+              )}
             </Box>
           </Box>
         </Paper>

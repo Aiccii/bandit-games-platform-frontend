@@ -18,3 +18,9 @@ export interface ChatResponse {
   answer: string;
   sources?: string[];
 }
+
+export interface StreamCallbacks {
+  onToken: (token: string) => void;
+  onComplete: (fullResponse: string) => void;
+  onError: (error: Error) => void;
+}
