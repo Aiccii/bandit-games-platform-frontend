@@ -6,7 +6,15 @@
 import { useState, useCallback, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { sendChatMessageStream, checkChatbotHealth } from '../services/chatbotService';
-import type { ChatMessage } from '../model/Chat';
+import type { ChatMessage, ChatHistoryMessage } from '../model/Chat';
+
+/**
+ * Generate a unique ID for messages
+ * Uses timestamp + random string for uniqueness
+ */
+function generateMessageId(): string {
+  return `msg_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+}
 
 /**
  * Hook to manage chatbot conversation with streaming
@@ -32,11 +40,11 @@ export const useChatbot = () => {
       if (!question.trim() || isStreaming) return;
 
       // Add user message to state
-      const userMessage: ChatMessage = { role: 'user', content: question };
+      const userMessage: ChatMessage = { id: generateMessageId(), role: 'user', content: question };
       setMessages((prev) => [...prev, userMessage]);
 
-      // Build conversation history
-      const conversationHistory = messages.map((msg) => ({
+      // Build conversation history (exclude IDs for API)
+      const conversationHistory: ChatHistoryMessage[] = messages.map((msg) => ({
         role: msg.role,
         content: msg.content,
       }));
@@ -58,7 +66,7 @@ export const useChatbot = () => {
           onComplete: (fullResponse) => {
             setMessages((prev) => [
               ...prev,
-              { role: 'assistant', content: fullResponse },
+              { id: generateMessageId(), role: 'assistant', content: fullResponse },
             ]);
             setStreamingContent('');
             setIsStreaming(false);
@@ -66,7 +74,7 @@ export const useChatbot = () => {
           onError: () => {
             setMessages((prev) => [
               ...prev,
-              { role: 'assistant', content: 'Sorry, I encountered an error. Please try again.' },
+              { id: generateMessageId(), role: 'assistant', content: 'Sorry, I encountered an error. Please try again.' },
             ]);
             setStreamingContent('');
             setIsStreaming(false);
@@ -85,7 +93,7 @@ export const useChatbot = () => {
     if (streamingContent) {
       setMessages((prev) => [
         ...prev,
-        { role: 'assistant', content: streamingContent },
+        { id: generateMessageId(), role: 'assistant', content: streamingContent },
       ]);
     }
     setStreamingContent('');

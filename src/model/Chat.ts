@@ -4,13 +4,20 @@
  */
 
 export interface ChatMessage {
+  id: string;
   role: 'user' | 'assistant';
   content: string;
 }
 
+/**
+ * Message format for API requests (without ID)
+ * Uses Omit utility type as recommended in React principles
+ */
+export type ChatHistoryMessage = Omit<ChatMessage, 'id'>;
+
 export interface ChatRequest {
   question: string;
-  conversation_history?: ChatMessage[];
+  conversation_history?: ChatHistoryMessage[];
   top_k?: number;
 }
 

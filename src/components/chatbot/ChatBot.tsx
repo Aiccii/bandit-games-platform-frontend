@@ -147,9 +147,9 @@ export const ChatBot = () => {
               </Box>
             )}
 
-            {messages.map((msg, index) => (
+            {messages.map((msg) => (
               <Box
-                key={index}
+                key={msg.id}
                 sx={{
                   display: 'flex',
                   justifyContent: msg.role === 'user' ? 'flex-end' : 'flex-start',
