@@ -13,6 +13,9 @@ import axios from 'axios';
 import { GamesListPage } from './pages/Games/GamesListPage';
 import { GameDetailsPage } from './pages/Games/GameDetailsPage';
 
+// Components
+import { ChatBot } from './components/chatbot/ChatBot';
+
 axios.defaults.baseURL = 'http://localhost:8080'
 
 function App() {
@@ -121,6 +124,9 @@ function App() {
           </Typography>
         </Container>
       </Box>
+
+      {/* Chatbot Widget */}
+      <ChatBot />
     </Box>
   );
 };

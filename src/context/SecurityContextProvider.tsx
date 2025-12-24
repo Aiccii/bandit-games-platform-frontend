@@ -35,14 +35,14 @@ export default function SecurityContextProvider({ children }: PropsWithChildren)
         onLoad: 'check-sso',
         pkceMethod: 'S256',
         redirectUri: window.location.origin + '/'
-      }).then((authenticated) => {
+      }).then((authenticated: boolean) => {
         keycloakInitialized = true
         setIsInitialised(true)
         if (authenticated && keycloak.token) {
           addAccessTokenToAuthHeader(keycloak.token)
           updateUserFromToken()
         }
-      }).catch((error) => {
+      }).catch((error: Error) => {
         console.error('Keycloak initialization failed:', error)
         keycloakInitialized = true
         setIsInitialised(true) // Set to true anyway to not block the app

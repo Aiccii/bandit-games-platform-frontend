@@ -1,0 +1,55 @@
+### Bandit ChatBot API Test Requests
+### Base URL - adjust as needed
+@baseUrl = http://localhost:8100
+
+### Root endpoint - API info
+GET {{baseUrl}}/
+
+### Health check
+GET {{baseUrl}}/health
+
+### Simple chat - single question
+POST {{baseUrl}}/chat
+Content-Type: application/json
+
+{
+  "question": "What are the rules of Connect Four?"
+}
+
+### Chat with custom top_k
+POST {{baseUrl}}/chat
+Content-Type: application/json
+
+{
+  "question": "How do I win Tic-Tac-Toe?",
+  "top_k": 5
+}
+
+### Chat with conversation history (multi-turn)
+POST {{baseUrl}}/chat
+Content-Type: application/json
+
+{
+  "question": "Can you explain more about winning strategies?",
+  "conversation_history": [
+    {"role": "user", "content": "What are the rules of Connect Four?"},
+    {"role": "assistant", "content": "Connect Four is played on a 6x7 vertical grid where two players take turns dropping colored discs. The goal is to connect four of your discs in a row - horizontally, vertically, or diagonally."}
+  ],
+  "top_k": 7
+}
+
+### Chat - asking about games
+POST {{baseUrl}}/chat
+Content-Type: application/json
+
+{
+  "question": "What games are available?"
+}
+
+### Chat - help question
+POST {{baseUrl}}/chat
+Content-Type: application/json
+
+{
+  "question": "How do I start a new game?"
+}
