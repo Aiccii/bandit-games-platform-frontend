@@ -1,0 +1,41 @@
+import api from './api'
+import type { Lobby, CreateLobbyRequest, LobbyInvitation } from '../model/Lobby'
+
+export const getLobbiesForGame = async (gameId: string): Promise<Lobby[]> => {
+  const response = await api.get<Lobby[]>(`/games/${gameId}/lobbies`)
+  return response.data
+}
+
+export const createLobby = async (userId: string, request: CreateLobbyRequest): Promise<Lobby> => {
+  const response = await api.post<Lobby>(`/users/${userId}/lobbies`, request)
+  return response.data
+}
+
+export const joinLobby = async (lobbyId: string, userId: string): Promise<void> => {
+  await api.post(`/lobbies/${lobbyId}/join?userId=${userId}`)
+}
+
+export const leaveLobby = async (lobbyId: string, userId: string): Promise<void> => {
+  await api.post(`/lobbies/${lobbyId}/leave?userId=${userId}`)
+}
+
+export const startGame = async (lobbyId: string, userId: string): Promise<void> => {
+  await api.post(`/lobbies/${lobbyId}/start?userId=${userId}`)
+}
+
+export const inviteToLobby = async (lobbyId: string, inviterId: string, friendId: string): Promise<void> => {
+  await api.post(`/lobbies/${lobbyId}/invite?inviterId=${inviterId}`, { friendId })
+}
+
+export const getMyInvitations = async (userId: string): Promise<LobbyInvitation[]> => {
+  const response = await api.get<LobbyInvitation[]>(`/users/${userId}/invitations`)
+  return response.data
+}
+
+export const acceptInvitation = async (invitationId: string, userId: string): Promise<void> => {
+  await api.post(`/invitations/${invitationId}/accept?userId=${userId}`)
+}
+
+export const declineInvitation = async (invitationId: string, userId: string): Promise<void> => {
+  await api.post(`/invitations/${invitationId}/decline?userId=${userId}`)
+}
