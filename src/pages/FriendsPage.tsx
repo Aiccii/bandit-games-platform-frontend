@@ -147,7 +147,10 @@ export function FriendsPage() {
             <List>
               {friendships.map((friendship) => (
                 <ListItem key={friendship.id} divider>
-                  <ListItemText primary={friendship.friendUsername} />
+                  <ListItemText
+                    primary={`${friendship.friendFirstName} ${friendship.friendLastName}`}
+                    secondary={`@${friendship.friendUsername}`}
+                  />
                 </ListItem>
               ))}
             </List>
@@ -166,8 +169,8 @@ export function FriendsPage() {
               {receivedRequests.map((request) => (
                 <ListItem key={request.id} divider>
                   <ListItemText
-                    primary={request.senderUsername}
-                    secondary="Pending request"
+                    primary={`${request.otherUserFirstName} ${request.otherUserLastName}`}
+                    secondary={`@${request.otherUserUsername}`}
                   />
                   <ListItemSecondaryAction>
                     <IconButton color="success" onClick={() => handleAccept(request.id)}>
@@ -196,8 +199,8 @@ export function FriendsPage() {
                 {sentRequests.map((request) => (
                   <ListItem key={request.id} divider>
                     <ListItemText
-                      primary={request.receiverUsername}
-                      secondary="Awaiting response"
+                      primary={`${request.otherUserFirstName} ${request.otherUserLastName}`}
+                      secondary={`@${request.otherUserUsername} • Awaiting response`}
                     />
                   </ListItem>
                 ))}
