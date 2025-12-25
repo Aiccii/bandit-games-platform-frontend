@@ -1,6 +1,6 @@
 export type GameMode = 'pvp' | 'pvai' | 'pvml'
 export type PlayerSymbol = 'X' | 'O'
-export type AIDifficulty = 'random' | 'beginner' | 'intermediate' | 'advanced' | 'expert'
+export type AIDifficulty = 'random' | 'beginner' | 'intermediate' | 'advanced' | 'expert' | 'adaptive'
 export type SessionStatus = 'WAITING' | 'IN_PROGRESS' | 'COMPLETED'
 
 export type PlayerInfo = {
