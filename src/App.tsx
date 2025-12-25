@@ -1,6 +1,6 @@
 import { Routes, Route, useNavigate } from 'react-router-dom'
 import { Box, AppBar, Toolbar, Typography, Container, Button, CircularProgress } from '@mui/material'
-import { SportsEsports as GamesIcon, Home as HomeIcon, Login as LoginIcon, Logout as LogoutIcon, People as FriendsIcon, Person as ProfileIcon, EmojiEvents as AchievementsIcon } from '@mui/icons-material'
+import { SportsEsports as GamesIcon, Home as HomeIcon, Login as LoginIcon, Logout as LogoutIcon, People as FriendsIcon, Person as ProfileIcon, EmojiEvents as AchievementsIcon, BarChart as StatsIcon } from '@mui/icons-material'
 import { GamesListPage } from './pages/Games/GamesListPage'
 import { GameDetailsPage } from './pages/Games/GameDetailsPage'
 import { LandingPage } from './pages/LandingPage'
@@ -10,6 +10,7 @@ import { FriendsPage } from './pages/FriendsPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { ApiDocsPage } from './pages/ApiDocsPage'
 import { AchievementsPage } from './pages/AchievementsPage'
+import { StatsPage } from './pages/StatsPage'
 import { ChatBot } from './components/chatbot/ChatBot'
 import { useSecurity } from './hooks/useSecurity'
 
@@ -86,6 +87,14 @@ function App() {
                   </Button>
                   <Button
                     color="inherit"
+                    startIcon={<StatsIcon />}
+                    onClick={() => navigate('/stats')}
+                    sx={{ fontWeight: 600, '&:hover': { bgcolor: 'rgba(255,255,255,0.1)' } }}
+                  >
+                    Stats
+                  </Button>
+                  <Button
+                    color="inherit"
                     startIcon={<ProfileIcon />}
                     onClick={() => navigate('/profile')}
                     sx={{ fontWeight: 600, '&:hover': { bgcolor: 'rgba(255,255,255,0.1)' } }}
@@ -128,6 +137,7 @@ function App() {
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/api-docs" element={<ApiDocsPage />} />
           <Route path="/achievements" element={<AchievementsPage />} />
+          <Route path="/stats" element={<StatsPage />} />
         </Routes>
       </Box>
 
