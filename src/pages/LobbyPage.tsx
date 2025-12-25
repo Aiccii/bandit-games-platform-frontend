@@ -25,12 +25,12 @@ import {
   Select,
   MenuItem,
 } from '@mui/material'
-import { ArrowBack, Add, PlayArrow, Group, SmartToy, Person, Psychology } from '@mui/icons-material'
+import { ArrowBack, Add, PlayArrow, Group, SmartToy, Person, Psychology, Delete } from '@mui/icons-material'
 import { useLobby } from '../hooks/useLobby'
 import { useSecurity } from '../hooks/useSecurity'
 import { useGameDetails } from '../hooks/useGameDetails'
 import { createLobby as createLobbyApi } from '../services/lobbyService'
-import { createSession } from '../services/gameSessionService'
+import { createSession, getActiveSession } from '../services/gameSessionService'
 import type { GameMode, AIDifficulty, PlayerSymbol } from '../model/GameSession'
 
 type CreateLobbyFormData = {
@@ -48,11 +48,13 @@ export function LobbyPage() {
   const { gameId } = useParams<{ gameId: string }>()
   const { loggedInUser, isAuthenticated } = useSecurity()
   const { game } = useGameDetails(gameId || '')
-  const { lobbies, isLoading, error, createLobby, joinLobby, startGame, isCreating } = useLobby(gameId || '')
+  const { lobbies, isLoading, error, createLobby, joinLobby, startGame, deleteLobby, isCreating, isDeleting } = useLobby(gameId || '')
 
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
   const [quickPlayDialogOpen, setQuickPlayDialogOpen] = useState(false)
   const [isStartingQuickPlay, setIsStartingQuickPlay] = useState(false)
+  const [isCheckingActiveSession, setIsCheckingActiveSession] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   const {
     handleSubmit,
@@ -91,6 +93,7 @@ export function LobbyPage() {
   const onQuickPlay = async (data: QuickPlayFormData) => {
     if (!loggedInUser?.id || !gameId || isStartingQuickPlay) return
     setIsStartingQuickPlay(true)
+    setErrorMessage(null)
 
     setQuickPlayDialogOpen(false)
 
@@ -116,12 +119,15 @@ export function LobbyPage() {
       console.log('Session created:', session)
       // Don't cache session here - let PlayPage fetch fresh data with externalGameId
       navigate(`/play/${gameId}/${lobby.id}?sessionId=${session.id}`)
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to start quick play:', err)
-      if (err && typeof err === 'object' && 'response' in err) {
-        console.error('Error response:', (err as any).response?.data)
+      if (err?.response?.status === 409) {
+        setErrorMessage('You already have an active lobby. Please delete it first or continue your existing game.')
+      } else if (err?.response?.data) {
+        setErrorMessage(err.response.data)
+      } else {
+        setErrorMessage('Failed to start game. Please try again.')
       }
-      setQuickPlayDialogOpen(true)
     } finally {
       setIsStartingQuickPlay(false)
     }
@@ -143,6 +149,36 @@ export function LobbyPage() {
       navigate(`/play/${gameId}/${lobbyId}`)
     } catch (err) {
       console.error('Failed to start game:', err)
+    }
+  }
+
+  const handleDeleteLobby = async (lobbyId: string) => {
+    if (!loggedInUser?.id) return
+    try {
+      await deleteLobby({ lobbyId, userId: loggedInUser.id })
+    } catch (err) {
+      console.error('Failed to delete lobby:', err)
+    }
+  }
+
+  const handlePlayNowClick = async () => {
+    if (!loggedInUser?.id || !gameId) return
+    setIsCheckingActiveSession(true)
+    try {
+      const activeSession = await getActiveSession(loggedInUser.id)
+      if (activeSession) {
+        // User has an active session, redirect to the game
+        navigate(`/play/${gameId}/${activeSession.lobbyId}?sessionId=${activeSession.id}`)
+      } else {
+        // No active session, show quick play dialog
+        setQuickPlayDialogOpen(true)
+      }
+    } catch (err) {
+      console.error('Failed to check active session:', err)
+      // On error, show quick play dialog anyway
+      setQuickPlayDialogOpen(true)
+    } finally {
+      setIsCheckingActiveSession(false)
     }
   }
 
@@ -198,13 +234,20 @@ export function LobbyPage() {
         </Typography>
         <Button
           variant="contained"
-          startIcon={<PlayArrow />}
-          onClick={() => setQuickPlayDialogOpen(true)}
+          startIcon={isCheckingActiveSession ? <CircularProgress size={20} color="inherit" /> : <PlayArrow />}
+          onClick={handlePlayNowClick}
+          disabled={isCheckingActiveSession}
           sx={{ bgcolor: 'white', color: 'primary.main', '&:hover': { bgcolor: 'grey.100' } }}
         >
-          Play Now
+          {isCheckingActiveSession ? 'Checking...' : 'Play Now'}
         </Button>
       </Paper>
+
+      {errorMessage && (
+        <Alert severity="error" sx={{ mb: 3 }} onClose={() => setErrorMessage(null)}>
+          {errorMessage}
+        </Alert>
+      )}
 
       {myLobby ? (
         <Paper sx={{ p: 3, mb: 4 }}>
@@ -249,24 +292,40 @@ export function LobbyPage() {
       {availableLobbies.length > 0 ? (
         <Paper>
           <List>
-            {availableLobbies.map((lobby) => (
-              <ListItem key={lobby.id} divider>
-                <ListItemText
-                  primary={`Lobby by ${lobby.createdBy.slice(0, 8)}...`}
-                  secondary={`${lobby.currentPlayers}/${lobby.maxPlayers} players`}
-                />
-                <ListItemSecondaryAction>
-                  <Button
-                    variant="outlined"
-                    size="small"
-                    onClick={() => handleJoinLobby(lobby.id)}
-                    disabled={!!myLobby}
-                  >
-                    Join
-                  </Button>
-                </ListItemSecondaryAction>
-              </ListItem>
-            ))}
+            {availableLobbies.map((lobby) => {
+              const isMyLobby = lobby.createdBy === loggedInUser?.id
+              return (
+                <ListItem key={lobby.id} divider>
+                  <ListItemText
+                    primary={isMyLobby ? 'Your Lobby' : `Lobby by ${lobby.createdBy.slice(0, 8)}...`}
+                    secondary={`${lobby.currentPlayers}/${lobby.maxPlayers} players`}
+                  />
+                  <ListItemSecondaryAction>
+                    {isMyLobby ? (
+                      <Button
+                        variant="outlined"
+                        size="small"
+                        color="error"
+                        startIcon={<Delete />}
+                        onClick={() => handleDeleteLobby(lobby.id)}
+                        disabled={isDeleting}
+                      >
+                        Delete
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="outlined"
+                        size="small"
+                        onClick={() => handleJoinLobby(lobby.id)}
+                        disabled={!!myLobby}
+                      >
+                        Join
+                      </Button>
+                    )}
+                  </ListItemSecondaryAction>
+                </ListItem>
+              )
+            })}
           </List>
         </Paper>
       ) : (

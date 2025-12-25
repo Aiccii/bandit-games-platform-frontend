@@ -17,21 +17,26 @@ export const useGameSession = (sessionId: string) => {
     },
   })
 
-  const isAiGame = sessionQuery.data?.gameMode === 'pvai' || sessionQuery.data?.gameMode === 'pvml'
-  const hasExternalGame = !!sessionQuery.data?.externalGameId
-  // Can fetch state when: session has externalGameId AND (is IN_PROGRESS OR is AI game)
-  const canFetchState = hasExternalGame && (sessionQuery.data?.status === 'IN_PROGRESS' || (isAiGame && sessionQuery.data?.status === 'WAITING'))
+  // Poll state when session exists (WAITING, IN_PROGRESS, etc.)
+  const canFetchState = !!sessionQuery.data
 
   const stateQuery = useQuery({
     queryKey: ['gameState', sessionId],
     queryFn: () => getGameState(sessionId),
-    // Enable when session is IN_PROGRESS, or for AI games that are WAITING (no need to wait for players)
     enabled: !!sessionId && canFetchState,
+    retry: 3,
+    retryDelay: 500,
     refetchInterval: (query) => {
       const data = query.state.data
-      if (!data || data.gameStatus !== 'ongoing') return false
+      // Keep polling if no data yet (waiting for backend to create game)
+      if (!data) return 2500
+      // Stop polling if winner is set (game over)
+      if (data.winner != null) return false
+      // Stop polling if game is over (x_wins, o_wins, draw)
+      if (data.gameStatus && data.gameStatus !== 'ongoing') return false
+      // Keep polling if gameStatus is null or ongoing
       if (!sessionId || !canFetchState) return false
-      return 4000 // Poll every 4 seconds
+      return 2500 // Poll every 2.5 seconds for game state
     },
   })
 
@@ -65,7 +70,8 @@ export const useGameSession = (sessionId: string) => {
     gameState: stateQuery.data,
     isLoading: sessionQuery.isLoading,
     isLoadingState: stateQuery.isLoading,
-    error: sessionQuery.error || stateQuery.error,
+    // Only show session errors, not state errors (404 is expected initially while game is being created)
+    error: sessionQuery.error,
     createSession: createSessionMutation.mutateAsync,
     isCreating: createSessionMutation.isPending,
     makeMove: moveMutation.mutateAsync,

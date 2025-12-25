@@ -64,10 +64,14 @@ export function PlayPage() {
   } = useGameSession(sessionId || '')
 
   useEffect(() => {
-    if (gameState && gameState.gameStatus !== 'ongoing') {
+    // Show game over modal when gameStatus is terminal OR winner is set
+    const isTerminal = gameState?.gameStatus && gameState.gameStatus !== 'ongoing'
+    const hasWinner = gameState?.winner != null
+    const isDraw = gameState?.gameStatus === 'draw'
+    if (gameState && (isTerminal || hasWinner || isDraw)) {
       setGameOverModalOpen(true)
     }
-  }, [gameState?.gameStatus])
+  }, [gameState?.gameStatus, gameState?.winner])
 
   const { control, watch, handleSubmit } = useForm<GameSetupForm>({
     defaultValues: {
@@ -174,7 +178,7 @@ export function PlayPage() {
   const playerSymbol = localPlayerSymbol || gameState?.playerSymbol || session?.playerSymbol
   const aiDifficulty = localAiDifficulty || gameState?.aiDifficulty || session?.aiDifficulty
 
-  const isGameOver = gameState?.gameStatus != null && gameState.gameStatus !== 'ongoing'
+  const isGameOver = (gameState?.gameStatus != null && gameState.gameStatus !== 'ongoing') || gameState?.winner != null
   const isDraw = gameState?.gameStatus === 'draw'
   const playerWon = !isDraw && gameState?.winner === playerSymbol
   const isMyTurn = gameState?.currentTurn === playerSymbol

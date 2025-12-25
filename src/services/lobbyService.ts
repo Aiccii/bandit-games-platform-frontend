@@ -39,3 +39,7 @@ export const acceptInvitation = async (invitationId: string, userId: string): Pr
 export const declineInvitation = async (invitationId: string, userId: string): Promise<void> => {
   await api.post(`/invitations/${invitationId}/decline?userId=${userId}`)
 }
+
+export const deleteLobby = async (lobbyId: string, userId: string): Promise<void> => {
+  await api.delete(`/api/lobbies/${lobbyId}?userId=${userId}`)
+}

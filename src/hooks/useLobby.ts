@@ -5,6 +5,7 @@ import {
   joinLobby,
   leaveLobby,
   startGame,
+  deleteLobby,
 } from '../services/lobbyService'
 import type { CreateLobbyRequest } from '../model/Lobby'
 
@@ -47,6 +48,14 @@ export const useLobby = (gameId: string) => {
       startGame(lobbyId, userId),
   })
 
+  const deleteLobbyMutation = useMutation({
+    mutationFn: ({ lobbyId, userId }: { lobbyId: string; userId: string }) =>
+      deleteLobby(lobbyId, userId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['lobbies', gameId] })
+    },
+  })
+
   return {
     lobbies: lobbiesQuery.data || [],
     isLoading: lobbiesQuery.isLoading,
@@ -55,7 +64,9 @@ export const useLobby = (gameId: string) => {
     joinLobby: joinLobbyMutation.mutateAsync,
     leaveLobby: leaveLobbyMutation.mutateAsync,
     startGame: startGameMutation.mutateAsync,
+    deleteLobby: deleteLobbyMutation.mutateAsync,
     isCreating: createLobbyMutation.isPending,
     isJoining: joinLobbyMutation.isPending,
+    isDeleting: deleteLobbyMutation.isPending,
   }
 }

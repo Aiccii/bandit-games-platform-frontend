@@ -16,7 +16,33 @@ export const getGameState = async (sessionId: string): Promise<TicTacToeState> =
   return response.data
 }
 
+export const getActiveSession = async (userId: string): Promise<GameSession | null> => {
+  const response = await api.get(`/api/sessions/users/${userId}/active`)
+  // API returns empty body if no active session
+  if (!response.data) {
+    return null
+  }
+  return response.data as GameSession
+}
+
+const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+
 export const makeMove = async (sessionId: string, playerId: string, move: TicTacToeMove): Promise<MoveResponse> => {
-  const response = await api.post<MoveResponse>(`/api/sessions/${sessionId}/moves?playerId=${playerId}`, move)
-  return response.data
+  const maxRetries = 3
+  const retryDelay = 500
+
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      const response = await api.post<MoveResponse>(`/api/sessions/${sessionId}/moves?playerId=${playerId}`, move)
+      return response.data
+    } catch (error) {
+      if (attempt === maxRetries) {
+        throw error
+      }
+      console.log(`Move attempt ${attempt} failed, retrying in ${retryDelay}ms...`)
+      await delay(retryDelay)
+    }
+  }
+
+  throw new Error('Failed to make move after retries')
 }
