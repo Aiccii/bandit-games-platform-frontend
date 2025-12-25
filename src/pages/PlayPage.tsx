@@ -197,7 +197,7 @@ export function PlayPage() {
         {session && (
           <Box sx={{ mb: 2 }}>
             <Typography variant="body2" color="text.secondary">
-              Mode: {session.gameMode.toUpperCase()}
+              Mode: {session.gameMode?.toUpperCase() ?? 'N/A'}
               {playerSymbol && ` | You are: ${playerSymbol}`}
               {aiDifficulty && ` | AI: ${aiDifficulty}`}
             </Typography>

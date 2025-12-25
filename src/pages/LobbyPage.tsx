@@ -112,6 +112,7 @@ export function LobbyPage() {
         mode: data.mode,
         playerSymbol: data.playerSymbol,
         ...(data.mode === 'pvai' && { aiDifficulty: data.aiDifficulty }),
+        ...(data.mode === 'pvai' && data.aiDifficulty === 'adaptive' && { adaptive_difficulty: true }),
       }
       console.log('Creating session with request:', sessionRequest)
 
@@ -403,6 +404,7 @@ export function LobbyPage() {
                       <MenuItem value="intermediate">Intermediate</MenuItem>
                       <MenuItem value="advanced">Advanced</MenuItem>
                       <MenuItem value="expert">Expert</MenuItem>
+                      <MenuItem value="adaptive">Adaptive</MenuItem>
                     </Select>
                   </FormControl>
                 )}
