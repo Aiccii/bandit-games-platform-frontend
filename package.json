@@ -19,6 +19,7 @@
     "keycloak-js": "^26.2.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "react-hook-form": "^7.69.0",
     "react-jwt": "^2.0.0",
     "react-router-dom": "^7.1.1"
   },
