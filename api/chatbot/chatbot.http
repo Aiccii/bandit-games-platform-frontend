@@ -1,8 +1,6 @@
 ### Bandit ChatBot API Test Requests
 ### Base URL - adjust as needed
-@baseUrl = http://localhost:8100
-
-### Root endpoint - API info
+@baseUrl = http://localhost:8100### Root endpoint - API info
 GET {{baseUrl}}/
 
 ### Health check

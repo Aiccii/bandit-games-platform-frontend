@@ -1,0 +1,53 @@
+### Step 1: Get admin token from master realm
+POST http://localhost:8180/realms/master/protocol/openid-connect/token
+Content-Type: application/x-www-form-urlencoded
+
+client_id=admin-cli&username=admin&password=admin&grant_type=password
+
+#> {%
+#    // Capture access token from response
+#    const data = JSON.parse(response.body);
+#    client.global.set("accessToken", data.access_token);
+#    client.log("Access token captured: " + data.access_token);
+#%}
+
+### Step 2: create a new user in bandit-platform realm
+POST http://localhost:8180/admin/realms/bandit-platform/users
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICJoVmdQeVYxdENXdG9ucEtHQjl0c0hQdXpZdTdtU1JjejgwWUs2bVdwNTlNIn0.eyJleHAiOjE3NjQ3MjI1NDcsImlhdCI6MTc2NDcyMjQ4NywianRpIjoib25sdHJvOmNlN2QyZmQ3LWI0NzYtYjllYS1jNzkwLWVmNGVlZDhhZjRiZiIsImlzcyI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODE4MC9yZWFsbXMvbWFzdGVyIiwidHlwIjoiQmVhcmVyIiwiYXpwIjoiYWRtaW4tY2xpIiwic2lkIjoiZjIxYzE0NTctMDU1My00YzkzLTkyMTMtYzNjZGI5ZWM5NGJiIiwic2NvcGUiOiJwcm9maWxlIGVtYWlsIn0.JufF49TN63Q7KRkiAcU-gsO8UUtYSrkIK0eBW6AJd5GLvYXarRgAQrmF6qFFL8amArNUl_Pxs6i2YJdJLISJ-8_6SM8olfkhjGkCCUsf48Bts0IEhi72QEagPTAYqsHTbP484QMhxhN1tDpvz3hTg7VcyAEJspiR4-gBDMcYg2gm9MHGh-FzQ9XiIFh7Eqzkxw8ZGVzUe4DajTOzT9pNkKHBwO6p9qzY5KVptWXZ63uitY3PUUascsU9B3wCine8VG5sDdWY7cfZPRa7InEOktz5TezlHPEMFKym4CL0dFyxxbpvuY9-X6cWFruEJ8HfAUWrXzQyBuW12nKOm0MGHg
+
+
+{
+  "username": "newuser",
+  "email": "user@example.com",
+  "firstName": "John",
+  "lastName": "Avot",
+  "enabled": true,
+  "credentials": [
+    {
+      "type": "password",
+      "value": "secret",
+      "temporary": false
+    }
+  ]
+}
+
+### Step 3 : we list users in bandit-platform realm to verify
+GET http://localhost:8180/admin/realms/bandit-platform/users
+Authorization: Bearer eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICJoVmdQeVYxdENXdG9ucEtHQjl0c0hQdXpZdTdtU1JjejgwWUs2bVdwNTlNIn0.eyJleHAiOjE3NjQ3MjI1NDcsImlhdCI6MTc2NDcyMjQ4NywianRpIjoib25sdHJvOmNlN2QyZmQ3LWI0NzYtYjllYS1jNzkwLWVmNGVlZDhhZjRiZiIsImlzcyI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODE4MC9yZWFsbXMvbWFzdGVyIiwidHlwIjoiQmVhcmVyIiwiYXpwIjoiYWRtaW4tY2xpIiwic2lkIjoiZjIxYzE0NTctMDU1My00YzkzLTkyMTMtYzNjZGI5ZWM5NGJiIiwic2NvcGUiOiJwcm9maWxlIGVtYWlsIn0.JufF49TN63Q7KRkiAcU-gsO8UUtYSrkIK0eBW6AJd5GLvYXarRgAQrmF6qFFL8amArNUl_Pxs6i2YJdJLISJ-8_6SM8olfkhjGkCCUsf48Bts0IEhi72QEagPTAYqsHTbP484QMhxhN1tDpvz3hTg7VcyAEJspiR4-gBDMcYg2gm9MHGh-FzQ9XiIFh7Eqzkxw8ZGVzUe4DajTOzT9pNkKHBwO6p9qzY5KVptWXZ63uitY3PUUascsU9B3wCine8VG5sDdWY7cfZPRa7InEOktz5TezlHPEMFKym4CL0dFyxxbpvuY9-X6cWFruEJ8HfAUWrXzQyBuW12nKOm0MGHg
+
+###
+
+
+POST http://localhost:8180/realms/bandit-platform/protocol/openid-connect/token
+Content-Type: application/x-www-form-urlencoded
+
+client_id=bandit-backend&client_secret=sJi6NzxbQeM5yAqFCGQVCMoTZ9EwgKHm&grant_type=password&username=user@example.com&password=secret
+
+
+
+
+###
+GET http://localhost:8080/
+Authorization: Bearer eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICJPUExuaGhuMklJUEpzSmVGMGpKb2RyLThnOWNDZlZlRlRZRHNGaWd0NklRIn0.eyJleHAiOjE3NjUyMDQzMzgsImlhdCI6MTc2NTIwNDAzOCwianRpIjoib25ydHJvOjNlOWM3Mzg5LWY0ZTktZTdkYi1mMjI5LWM1NWMyMDMxNjJhZCIsImlzcyI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODE4MC9yZWFsbXMvYmFuZGl0LXBsYXRmb3JtIiwiYXVkIjoiYWNjb3VudCIsInN1YiI6IjI2M2NjODc1LTdhNjgtNDE1Ni04MTJkLTIwNzMzNGUyODA5MCIsInR5cCI6IkJlYXJlciIsImF6cCI6ImJhbmRpdC1iYWNrZW5kIiwic2lkIjoiMjJmMjdkZWMtN2FlZC00NGY4LThhY2QtNjM2NmEyYTZlOWY5IiwiYWNyIjoiMSIsImFsbG93ZWQtb3JpZ2lucyI6WyIqIl0sInJlYWxtX2FjY2VzcyI6eyJyb2xlcyI6WyJkZWZhdWx0LXJvbGVzLWJhbmRpdC1wbGF0Zm9ybSIsIm9mZmxpbmVfYWNjZXNzIiwidW1hX2F1dGhvcml6YXRpb24iXX0sInJlc291cmNlX2FjY2VzcyI6eyJhY2NvdW50Ijp7InJvbGVzIjpbIm1hbmFnZS1hY2NvdW50IiwibWFuYWdlLWFjY291bnQtbGlua3MiLCJ2aWV3LXByb2ZpbGUiXX19LCJzY29wZSI6ImVtYWlsIHByb2ZpbGUiLCJlbWFpbF92ZXJpZmllZCI6ZmFsc2UsIm5hbWUiOiJKb2huIEF2b3QiLCJwcmVmZXJyZWRfdXNlcm5hbWUiOiJ1c2VyQGV4YW1wbGUuY29tIiwiZ2l2ZW5fbmFtZSI6IkpvaG4iLCJmYW1pbHlfbmFtZSI6IkF2b3QiLCJlbWFpbCI6InVzZXJAZXhhbXBsZS5jb20ifQ.zKiHo3VDmBYFB3vPuFl27WGJ8S6fL9R6bNVICcND-WpEcmfXj8ZRt-7SH_g6-crBuGELf_HcBRb7OlyWacJiRykyNYG97Dgtc6XFi-aBSx82PT6okqJfwUueQulkeg-FHpi6LZ0hRptPFeULh9DJZcnlYdiEFS0TK8s3-u7-qaannHC6s-GFv6vczMLdJmtCIUmJUYfU8l3yeLyKctb9Fea0HjMcrqYabZP-084UP_dHDV-nq1jmXxyCLar1UpWjsvg_EG7NcCEHg24T2AV_xweohipx_WZtuA0NCn2TuQyB1U6fxdXkJJy2L2cnaYYeNEi98c9GD6GCUFeYOFQ1Vw
+
