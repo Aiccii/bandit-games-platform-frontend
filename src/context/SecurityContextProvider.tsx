@@ -2,10 +2,10 @@ import { PropsWithChildren, useEffect, useState, useRef } from 'react'
 import Keycloak from 'keycloak-js'
 import { isExpired, decodeToken } from 'react-jwt'
 import { addAccessTokenToAuthHeader, removeAccessTokenFromAuthHeader } from '../services/auth'
+import { autoRegisterUser, getUserByEmail } from '../services/userService'
 import SecurityContext from './SecurityContext'
 import type { User } from '../model/user'
 
-// Create Keycloak instance only once
 let keycloakInstance: Keycloak | null = null
 let keycloakInitialized = false
 
@@ -28,39 +28,38 @@ export default function SecurityContextProvider({ children }: PropsWithChildren)
   const initRef = useRef(false)
 
   useEffect(() => {
-    // Only initialize once globally
     if (!keycloakInitialized && !initRef.current) {
       initRef.current = true
       keycloak.init({
         onLoad: 'check-sso',
         pkceMethod: 'S256',
         redirectUri: window.location.origin + '/'
-      }).then((authenticated: boolean) => {
+      }).then(async (authenticated: boolean) => {
         keycloakInitialized = true
         setIsInitialised(true)
         if (authenticated && keycloak.token) {
           addAccessTokenToAuthHeader(keycloak.token)
-          updateUserFromToken()
+          await registerAndLoadUser()
         }
       }).catch((error: Error) => {
         console.error('Keycloak initialization failed:', error)
         keycloakInitialized = true
-        setIsInitialised(true) // Set to true anyway to not block the app
+        setIsInitialised(true)
       })
     } else if (keycloakInitialized) {
       setIsInitialised(true)
     }
   }, [])
 
-  keycloak.onAuthSuccess = () => {
+  keycloak.onAuthSuccess = async () => {
     addAccessTokenToAuthHeader(keycloak.token)
-    updateUserFromToken()
+    await registerAndLoadUser()
   }
 
   keycloak.onTokenExpired = () => {
-    keycloak.updateToken(-1).then(() => {
+    keycloak.updateToken(-1).then(async () => {
       addAccessTokenToAuthHeader(keycloak.token)
-      updateUserFromToken()
+      await registerAndLoadUser()
     })
   }
 
@@ -69,7 +68,7 @@ export default function SecurityContextProvider({ children }: PropsWithChildren)
     setLoggedInUser(undefined)
   }
 
-  function updateUserFromToken() {
+  async function registerAndLoadUser() {
     if (!keycloak.token) return
 
     const decoded = decodeToken<{
@@ -78,7 +77,18 @@ export default function SecurityContextProvider({ children }: PropsWithChildren)
       realm_access: { roles: string[] }
     }>(keycloak.token)
 
-    if (decoded) {
+    if (!decoded) return
+
+    try {
+      await autoRegisterUser()
+      const backendUser = await getUserByEmail(decoded.email)
+      setLoggedInUser({
+        id: backendUser.id,
+        name: decoded.preferred_username,
+        email: decoded.email,
+        roles: decoded.realm_access?.roles || []
+      })
+    } catch {
       setLoggedInUser({
         name: decoded.preferred_username,
         email: decoded.email,

@@ -1,31 +1,31 @@
-/**
- * Root Application Component
- * Defines main routing and layout
- */
-
-// External libraries
-import { Routes, Route, useNavigate } from 'react-router-dom';
-import { Box, AppBar, Toolbar, Typography, Container, Button } from '@mui/material';
-import { SportsEsports as GamesIcon, Home as HomeIcon } from '@mui/icons-material';
-import axios from 'axios';
-
-// Internal pages
-import { GamesListPage } from './pages/Games/GamesListPage';
-import { GameDetailsPage } from './pages/Games/GameDetailsPage';
-
-// Components
-import { ChatBot } from './components/chatbot/ChatBot';
-
-axios.defaults.baseURL = 'http://localhost:8080'
+import { Routes, Route, useNavigate } from 'react-router-dom'
+import { Box, AppBar, Toolbar, Typography, Container, Button, CircularProgress } from '@mui/material'
+import { SportsEsports as GamesIcon, Home as HomeIcon, Login as LoginIcon, Logout as LogoutIcon, People as FriendsIcon, Person as ProfileIcon } from '@mui/icons-material'
+import { GamesListPage } from './pages/Games/GamesListPage'
+import { GameDetailsPage } from './pages/Games/GameDetailsPage'
+import { LobbyPage } from './pages/LobbyPage'
+import { PlayPage } from './pages/PlayPage'
+import { FriendsPage } from './pages/FriendsPage'
+import { ProfilePage } from './pages/ProfilePage'
+import { ChatBot } from './components/chatbot/ChatBot'
+import { useSecurity } from './hooks/useSecurity'
 
 function App() {
-  const navigate = useNavigate();
+  const navigate = useNavigate()
+  const { isInitialised, isAuthenticated, login, logout } = useSecurity()
+
+  if (!isInitialised) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
+        <CircularProgress />
+      </Box>
+    )
+  }
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-      {/* Header */}
-      <AppBar 
-        position="static" 
+      <AppBar
+        position="static"
         elevation={0}
         sx={{
           background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
@@ -35,10 +35,10 @@ function App() {
         <Container maxWidth="lg">
           <Toolbar sx={{ px: { xs: 0 } }}>
             <GamesIcon sx={{ mr: 1.5, fontSize: 28 }} />
-            <Typography 
-              variant="h6" 
-              component="div" 
-              sx={{ 
+            <Typography
+              variant="h6"
+              component="div"
+              sx={{
                 flexGrow: 1,
                 fontWeight: 700,
                 letterSpacing: '-0.01em',
@@ -46,17 +46,12 @@ function App() {
             >
               Bandit Games Platform
             </Typography>
-            <Box sx={{ display: 'flex', gap: 1 }}>
+            <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
               <Button
                 color="inherit"
                 startIcon={<HomeIcon />}
                 onClick={() => navigate('/')}
-                sx={{
-                  fontWeight: 600,
-                  '&:hover': {
-                    bgcolor: 'rgba(255,255,255,0.1)',
-                  },
-                }}
+                sx={{ fontWeight: 600, '&:hover': { bgcolor: 'rgba(255,255,255,0.1)' } }}
               >
                 Home
               </Button>
@@ -64,31 +59,65 @@ function App() {
                 color="inherit"
                 startIcon={<GamesIcon />}
                 onClick={() => navigate('/games')}
-                sx={{
-                  fontWeight: 600,
-                  '&:hover': {
-                    bgcolor: 'rgba(255,255,255,0.1)',
-                  },
-                }}
+                sx={{ fontWeight: 600, '&:hover': { bgcolor: 'rgba(255,255,255,0.1)' } }}
               >
                 Games
               </Button>
+              {isAuthenticated() ? (
+                <>
+                  <Button
+                    color="inherit"
+                    startIcon={<FriendsIcon />}
+                    onClick={() => navigate('/friends')}
+                    sx={{ fontWeight: 600, '&:hover': { bgcolor: 'rgba(255,255,255,0.1)' } }}
+                  >
+                    Friends
+                  </Button>
+                  <Button
+                    color="inherit"
+                    startIcon={<ProfileIcon />}
+                    onClick={() => navigate('/profile')}
+                    sx={{ fontWeight: 600, '&:hover': { bgcolor: 'rgba(255,255,255,0.1)' } }}
+                  >
+                    Profile
+                  </Button>
+                  <Button
+                    color="inherit"
+                    startIcon={<LogoutIcon />}
+                    onClick={logout}
+                    sx={{ fontWeight: 600, '&:hover': { bgcolor: 'rgba(255,255,255,0.1)' } }}
+                  >
+                    Logout
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  color="inherit"
+                  startIcon={<LoginIcon />}
+                  onClick={login}
+                  sx={{ fontWeight: 600, '&:hover': { bgcolor: 'rgba(255,255,255,0.1)' } }}
+                >
+                  Login
+                </Button>
+              )}
             </Box>
           </Toolbar>
         </Container>
       </AppBar>
 
-      {/* Main Content */}
       <Box component="main" sx={{ flexGrow: 1, bgcolor: 'background.default' }}>
         <Routes>
           <Route path="/" element={<GamesListPage />} />
           <Route path="/games" element={<GamesListPage />} />
           <Route path="/games/:gameId" element={<GameDetailsPage />} />
-          <Route path="/play/:gameId" element={<div>Play Page Coming Soon</div>} />
+          <Route path="/lobby/:gameId" element={<LobbyPage />} />
+          <Route path="/play/:gameId" element={<PlayPage />} />
+          <Route path="/play/:gameId/:lobbyId" element={<PlayPage />} />
+          <Route path="/friends" element={<FriendsPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
         </Routes>
       </Box>
 
-      {/* Footer */}
       <Box
         component="footer"
         sx={{
@@ -101,34 +130,18 @@ function App() {
         }}
       >
         <Container maxWidth="lg">
-          <Typography 
-            variant="body2" 
-            align="center"
-            sx={{ 
-              opacity: 0.9,
-              fontWeight: 500,
-            }}
-          >
+          <Typography variant="body2" align="center" sx={{ opacity: 0.9, fontWeight: 500 }}>
             © 2025 Bandit Games Platform. All rights reserved.
           </Typography>
-          <Typography 
-            variant="caption" 
-            align="center" 
-            display="block"
-            sx={{ 
-              mt: 1,
-              opacity: 0.7,
-            }}
-          >
+          <Typography variant="caption" align="center" display="block" sx={{ mt: 1, opacity: 0.7 }}>
             Built with React, TypeScript & Material-UI
           </Typography>
         </Container>
       </Box>
 
-      {/* Chatbot Widget */}
       <ChatBot />
     </Box>
-  );
-};
+  )
+}
 
-export default App;
+export default App

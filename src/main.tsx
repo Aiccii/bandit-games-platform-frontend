@@ -1,28 +1,22 @@
-/**
- * Application entry point
- * Sets up React Query, MUI Theme, and routing
- */
+import React from 'react'
+import ReactDOM from 'react-dom/client'
+import { BrowserRouter } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { ThemeProvider, CssBaseline } from '@mui/material'
+import { createTheme } from '@mui/material/styles'
+import SecurityContextProvider from './context/SecurityContextProvider'
+import App from './App'
 
-import React from 'react';
-import ReactDOM from 'react-dom/client';
-import { BrowserRouter } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ThemeProvider, CssBaseline } from '@mui/material';
-import { createTheme } from '@mui/material/styles';
-import App from './App';
-
-// Create React Query client
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       refetchOnWindowFocus: false,
       retry: 1,
-      staleTime: 5 * 60 * 1000, // 5 minutes
+      staleTime: 5 * 60 * 1000,
     },
   },
-});
+})
 
-// Create modern gaming-focused MUI theme
 const theme = createTheme({
   palette: {
     mode: 'light',
@@ -110,9 +104,11 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <ThemeProvider theme={theme}>
         <CssBaseline />
         <BrowserRouter>
-          <App />
+          <SecurityContextProvider>
+            <App />
+          </SecurityContextProvider>
         </BrowserRouter>
       </ThemeProvider>
     </QueryClientProvider>
   </React.StrictMode>
-);
+)
