@@ -3,10 +3,12 @@ import { Box, AppBar, Toolbar, Typography, Container, Button, CircularProgress }
 import { SportsEsports as GamesIcon, Home as HomeIcon, Login as LoginIcon, Logout as LogoutIcon, People as FriendsIcon, Person as ProfileIcon } from '@mui/icons-material'
 import { GamesListPage } from './pages/Games/GamesListPage'
 import { GameDetailsPage } from './pages/Games/GameDetailsPage'
+import { LandingPage } from './pages/LandingPage'
 import { LobbyPage } from './pages/LobbyPage'
 import { PlayPage } from './pages/PlayPage'
 import { FriendsPage } from './pages/FriendsPage'
 import { ProfilePage } from './pages/ProfilePage'
+import { ApiDocsPage } from './pages/ApiDocsPage'
 import { ChatBot } from './components/chatbot/ChatBot'
 import { useSecurity } from './hooks/useSecurity'
 
@@ -107,7 +109,7 @@ function App() {
 
       <Box component="main" sx={{ flexGrow: 1, bgcolor: 'background.default' }}>
         <Routes>
-          <Route path="/" element={<GamesListPage />} />
+          <Route path="/" element={<LandingPage />} />
           <Route path="/games" element={<GamesListPage />} />
           <Route path="/games/:gameId" element={<GameDetailsPage />} />
           <Route path="/lobby/:gameId" element={<LobbyPage />} />
@@ -115,6 +117,7 @@ function App() {
           <Route path="/play/:gameId/:lobbyId" element={<PlayPage />} />
           <Route path="/friends" element={<FriendsPage />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/api-docs" element={<ApiDocsPage />} />
         </Routes>
       </Box>
 
@@ -136,6 +139,23 @@ function App() {
           <Typography variant="caption" align="center" display="block" sx={{ mt: 1, opacity: 0.7 }}>
             Built with React, TypeScript & Material-UI
           </Typography>
+          <Box sx={{ display: 'flex', justifyContent: 'center', mt: 2 }}>
+            <Button
+              size="small"
+              onClick={() => navigate('/api-docs')}
+              sx={{
+                color: 'rgba(255,255,255,0.6)',
+                fontSize: '0.75rem',
+                textTransform: 'none',
+                '&:hover': {
+                  color: 'rgba(255,255,255,0.9)',
+                  bgcolor: 'rgba(255,255,255,0.1)',
+                },
+              }}
+            >
+              For Developers
+            </Button>
+          </Box>
         </Container>
       </Box>
 
