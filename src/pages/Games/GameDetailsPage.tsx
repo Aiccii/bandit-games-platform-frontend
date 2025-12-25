@@ -29,10 +29,11 @@ export function GameDetailsPage() {
   const { gameId } = useParams<{ gameId: string }>()
   const { game, isLoading, error, refetch } = useGameDetails(gameId || '')
   const { loggedInUser, isAuthenticated } = useSecurity()
-  const { achievements, isLoading: achievementsLoading } = useUserAchievements(
+  const { unlockedAchievements, lockedAchievements, isLoading: achievementsLoading } = useUserAchievements(
     loggedInUser?.id || '',
     gameId || ''
   )
+  const allAchievements = [...unlockedAchievements, ...lockedAchievements]
 
   if (isLoading) {
     return (
@@ -114,9 +115,9 @@ export function GameDetailsPage() {
             </Typography>
             {achievementsLoading ? (
               <CircularProgress size={24} />
-            ) : achievements.length > 0 ? (
+            ) : allAchievements.length > 0 ? (
               <List>
-                {achievements.map((achievement) => (
+                {allAchievements.map((achievement) => (
                   <ListItem key={achievement.id}>
                     <ListItemIcon>
                       {achievement.unlockedAt ? (

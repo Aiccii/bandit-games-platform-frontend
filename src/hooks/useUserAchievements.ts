@@ -9,8 +9,11 @@ export const useUserAchievements = (userId: string, gameId: string) => {
   })
 
   return {
-    achievements: query.data || [],
+    unlockedAchievements: query.data?.unlockedAchievements || [],
+    lockedAchievements: query.data?.lockedAchievements || [],
+    progressPercentage: query.data?.progressPercentage || 0,
     isLoading: query.isLoading,
     error: query.error,
+    refetch: query.refetch,
   }
 }
