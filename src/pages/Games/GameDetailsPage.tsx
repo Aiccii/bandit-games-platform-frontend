@@ -1,10 +1,4 @@
-/**
- * GameDetailsPage - Example component following project standards
- * Demonstrates: function declaration, useState, useNavigate, custom hooks
- */
-
-import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom'
 import {
   Container,
   Box,
@@ -12,69 +6,46 @@ import {
   Button,
   CircularProgress,
   Alert,
-  Tabs,
-  Tab,
-} from '@mui/material';
-import { useGameDetails } from '../../hooks/useGameDetails';
+  Chip,
+  Paper,
+  List,
+  ListItem,
+  ListItemIcon,
+  ListItemText,
+} from '@mui/material'
+import {
+  ArrowBack,
+  PlayArrow,
+  SmartToy as AiIcon,
+  EmojiEvents,
+  Lock,
+} from '@mui/icons-material'
+import { useGameDetails } from '../../hooks/useGameDetails'
+import { useUserAchievements } from '../../hooks/useUserAchievements'
+import { useSecurity } from '../../hooks/useSecurity'
 
-function GameDetailsPage() {
-  // Navigation hook
-  const navigate = useNavigate();
-  const { gameId } = useParams<{ gameId: string }>();
-  
-  // Local component state
-  const [showFullDescription, setShowFullDescription] = useState(false);
-  
-  // Custom hook combining useState + useQuery
-  const {
-    game,
-    isLoading,
-    error,
-    refetch,
-    selectedTab,
-    switchTab,
-  } = useGameDetails(Number(gameId));
+export function GameDetailsPage() {
+  const navigate = useNavigate()
+  const { gameId } = useParams<{ gameId: string }>()
+  const { game, isLoading, error, refetch } = useGameDetails(gameId || '')
+  const { loggedInUser, isAuthenticated } = useSecurity()
+  const { achievements, isLoading: achievementsLoading } = useUserAchievements(
+    loggedInUser?.id || '',
+    gameId || ''
+  )
 
-  // Event handlers
-  const handleBackClick = () => {
-    navigate('/games');
-  };
-
-  const handlePlayClick = () => {
-    if (gameId) {
-      navigate(`/play/${gameId}`);
-    }
-  };
-
-  const handleTabChange = (_event: unknown, newValue: 'details' | 'reviews' | 'achievements') => {
-    switchTab(newValue);
-  };
-
-  const toggleDescription = () => {
-    setShowFullDescription(!showFullDescription);
-  };
-
-  // Loading state
   if (isLoading) {
     return (
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          minHeight: '80vh',
-        }}
-      >
+      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '80vh' }}>
         <CircularProgress size={60} />
       </Box>
-    );
+    )
   }
 
-  // Error state
   if (error) {
     return (
       <Container maxWidth="lg" sx={{ py: 4 }}>
-        <Alert 
+        <Alert
           severity="error"
           action={
             <Button color="inherit" size="small" onClick={() => refetch()}>
@@ -82,99 +53,111 @@ function GameDetailsPage() {
             </Button>
           }
         >
-          Error loading game details: {error.message}
+          Error loading game: {error.message}
         </Alert>
-        <Button onClick={handleBackClick} sx={{ mt: 2 }}>
+        <Button onClick={() => navigate('/games')} sx={{ mt: 2 }} startIcon={<ArrowBack />}>
           Back to Games
         </Button>
       </Container>
-    );
+    )
   }
 
-  // Not found state
   if (!game) {
     return (
       <Container maxWidth="lg" sx={{ py: 4 }}>
         <Alert severity="warning">Game not found</Alert>
-        <Button onClick={handleBackClick} sx={{ mt: 2 }}>
+        <Button onClick={() => navigate('/games')} sx={{ mt: 2 }} startIcon={<ArrowBack />}>
           Back to Games
         </Button>
       </Container>
-    );
+    )
   }
 
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
-      {/* Header */}
-      <Box sx={{ mb: 3 }}>
-        <Button onClick={handleBackClick} sx={{ mb: 2 }}>
-          ← Back to Games
-        </Button>
-        
+      <Button onClick={() => navigate('/games')} sx={{ mb: 3 }} startIcon={<ArrowBack />}>
+        Back to Games
+      </Button>
+
+      <Paper sx={{ p: 4 }}>
         <Typography variant="h3" component="h1" gutterBottom fontWeight="bold">
-          {game.name}
+          {game.title}
         </Typography>
 
-        <Typography
-          variant="body1"
-          color="text.secondary"
-          sx={{
-            mb: 2,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            display: showFullDescription ? 'block' : '-webkit-box',
-            WebkitLineClamp: showFullDescription ? 'unset' : 3,
-            WebkitBoxOrient: 'vertical',
-          }}
-        >
+        <Box sx={{ display: 'flex', gap: 1, mb: 3, flexWrap: 'wrap' }}>
+          <Chip label={`${game.numberOfPlayers} players`} />
+          <Chip label={game.gameType} variant="outlined" />
+          {game.hasAi && <Chip icon={<AiIcon />} label="AI Available" color="primary" />}
+        </Box>
+
+        <Typography variant="body1" color="text.secondary" sx={{ mb: 4 }}>
           {game.description}
         </Typography>
 
-        <Button size="small" onClick={toggleDescription}>
-          {showFullDescription ? 'Show Less' : 'Show More'}
-        </Button>
-      </Box>
-
-      {/* Tabs */}
-      <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}>
-        <Tabs value={selectedTab} onChange={handleTabChange}>
-          <Tab label="Details" value="details" />
-          <Tab label="Reviews" value="reviews" />
-          <Tab label="Achievements" value="achievements" />
-        </Tabs>
-      </Box>
-
-      {/* Tab Content */}
-      <Box sx={{ mb: 3 }}>
-        {selectedTab === 'details' && (
-          <Box>
-            <Typography variant="h6">Game Details</Typography>
-            <Typography>Players: {game.minPlayers}-{game.maxPlayers}</Typography>
-            {game.difficulty && <Typography>Difficulty: {game.difficulty}</Typography>}
-            {game.category && <Typography>Category: {game.category}</Typography>}
+        {game.hasAi && game.aiLevels && game.aiLevels.length > 0 && (
+          <Box sx={{ mb: 4 }}>
+            <Typography variant="h6" gutterBottom>
+              AI Difficulty Levels
+            </Typography>
+            <Box sx={{ display: 'flex', gap: 1 }}>
+              {game.aiLevels.map((level) => (
+                <Chip key={level} label={level} size="small" variant="outlined" />
+              ))}
+            </Box>
           </Box>
         )}
-        
-        {selectedTab === 'reviews' && (
-          <Typography>Reviews coming soon...</Typography>
-        )}
-        
-        {selectedTab === 'achievements' && (
-          <Typography>Achievements coming soon...</Typography>
-        )}
-      </Box>
 
-      {/* Action Button */}
-      <Button
-        variant="contained"
-        size="large"
-        color="primary"
-        onClick={handlePlayClick}
-      >
-        Play Now
-      </Button>
+        {isAuthenticated() && (
+          <Box sx={{ mb: 4 }}>
+            <Typography variant="h6" gutterBottom>
+              Your Achievements
+            </Typography>
+            {achievementsLoading ? (
+              <CircularProgress size={24} />
+            ) : achievements.length > 0 ? (
+              <List>
+                {achievements.map((achievement) => (
+                  <ListItem key={achievement.id}>
+                    <ListItemIcon>
+                      {achievement.unlockedAt ? (
+                        <EmojiEvents color="warning" />
+                      ) : (
+                        <Lock color="disabled" />
+                      )}
+                    </ListItemIcon>
+                    <ListItemText
+                      primary={achievement.name}
+                      secondary={achievement.description}
+                      sx={{ opacity: achievement.unlockedAt ? 1 : 0.5 }}
+                    />
+                    {achievement.unlockedAt && (
+                      <Chip
+                        label="Unlocked"
+                        size="small"
+                        color="success"
+                        variant="outlined"
+                      />
+                    )}
+                  </ListItem>
+                ))}
+              </List>
+            ) : (
+              <Typography color="text.secondary">
+                No achievements available for this game
+              </Typography>
+            )}
+          </Box>
+        )}
+
+        <Button
+          variant="contained"
+          size="large"
+          startIcon={<PlayArrow />}
+          onClick={() => navigate(`/lobby/${game.id}`)}
+        >
+          Play Now
+        </Button>
+      </Paper>
     </Container>
-  );
+  )
 }
-
-export { GameDetailsPage };
