@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useForm, Controller } from 'react-hook-form'
 import {
@@ -24,17 +24,21 @@ import {
   InputLabel,
   Select,
   MenuItem,
+  IconButton,
 } from '@mui/material'
-import { ArrowBack, Add, PlayArrow, Group, SmartToy, Person, Psychology, Delete } from '@mui/icons-material'
+import { ArrowBack, Add, PlayArrow, Group, SmartToy, Person, Psychology, Delete, ExitToApp, PersonAdd, Check, Close, Mail, Public, Lock } from '@mui/icons-material'
 import { useLobby } from '../hooks/useLobby'
 import { useSecurity } from '../hooks/useSecurity'
 import { useGameDetails } from '../hooks/useGameDetails'
+import { useFriends } from '../hooks/useFriends'
+import { useInvitations } from '../hooks/useInvitations'
 import { createLobby as createLobbyApi } from '../services/lobbyService'
 import { createSession, getActiveSession } from '../services/gameSessionService'
 import type { GameMode, AIDifficulty, PlayerSymbol } from '../model/GameSession'
+import type { LobbyVisibility } from '../model/Lobby'
 
 type CreateLobbyFormData = {
-  // Backend only requires gameId, which comes from the URL
+  visibility: LobbyVisibility
 }
 
 type QuickPlayFormData = {
@@ -48,19 +52,79 @@ export function LobbyPage() {
   const { gameId } = useParams<{ gameId: string }>()
   const { loggedInUser, isAuthenticated } = useSecurity()
   const { game } = useGameDetails(gameId || '')
-  const { lobbies, isLoading, error, createLobby, joinLobby, startGame, deleteLobby, isCreating, isDeleting } = useLobby(gameId || '')
+  const { lobbies, isLoading, error, createLobby, joinLobby, leaveLobby, startGame, deleteLobby, isCreating, isLeaving, isDeleting } = useLobby(gameId || '', loggedInUser?.id)
+  const { friendships } = useFriends()
+  const { invitations, inviteFriend, acceptInvitation, declineInvitation, isInviting, isAccepting, isDeclining } = useInvitations(loggedInUser?.id)
 
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
+  const [inviteDialogOpen, setInviteDialogOpen] = useState(false)
+  const [invitedFriends, setInvitedFriends] = useState<Set<string>>(new Set())
   const [quickPlayDialogOpen, setQuickPlayDialogOpen] = useState(false)
   const [isStartingQuickPlay, setIsStartingQuickPlay] = useState(false)
   const [isCheckingActiveSession, setIsCheckingActiveSession] = useState(false)
+  const [isCheckingOnLoad, setIsCheckingOnLoad] = useState(true)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
+  // Compute myLobby early so we can use it in effects
+  const myLobby = useMemo(
+    () => lobbies.find((l) => l.participants.includes(loggedInUser?.id || '')),
+    [lobbies, loggedInUser?.id]
+  )
+
+  // Check if user joined someone else's lobby (not their own)
+  const isInOthersLobby = myLobby && myLobby.createdBy !== loggedInUser?.id
+
+  // Check for active session on page load and redirect if found
+  useEffect(() => {
+    const checkActiveSession = async () => {
+      if (!loggedInUser?.id || !gameId) {
+        setIsCheckingOnLoad(false)
+        return
+      }
+      try {
+        const activeSession = await getActiveSession(loggedInUser.id)
+        if (activeSession) {
+          navigate(`/play/${gameId}/${activeSession.lobbyId}?sessionId=${activeSession.id}`, { replace: true })
+        }
+      } catch (err) {
+        console.error('Failed to check active session on load:', err)
+      } finally {
+        setIsCheckingOnLoad(false)
+      }
+    }
+    checkActiveSession()
+  }, [loggedInUser?.id, gameId, navigate])
+
+  // Poll for active session every second when user is in someone else's lobby
+  useEffect(() => {
+    if (!isInOthersLobby || !loggedInUser?.id || !gameId) return
+
+    const userId = loggedInUser.id
+    const pollActiveSession = async () => {
+      try {
+        const activeSession = await getActiveSession(userId)
+        if (activeSession) {
+          navigate(`/play/${gameId}/${activeSession.lobbyId}?sessionId=${activeSession.id}`, { replace: true })
+        }
+      } catch (err) {
+        console.error('Failed to poll active session:', err)
+      }
+    }
+
+    const intervalId = setInterval(pollActiveSession, 1000)
+    return () => clearInterval(intervalId)
+  }, [isInOthersLobby, loggedInUser?.id, gameId, navigate])
+
   const {
+    control: createLobbyControl,
     handleSubmit,
     reset,
     formState: { isSubmitting },
-  } = useForm<CreateLobbyFormData>()
+  } = useForm<CreateLobbyFormData>({
+    defaultValues: {
+      visibility: 'PUBLIC',
+    },
+  })
 
   const {
     control: quickPlayControl,
@@ -76,12 +140,12 @@ export function LobbyPage() {
 
   const selectedMode = watchQuickPlay('mode')
 
-  const onSubmit = async () => {
+  const onSubmit = async (data: CreateLobbyFormData) => {
     if (!loggedInUser?.id || !gameId) return
     try {
       await createLobby({
         userId: loggedInUser.id,
-        request: { gameId },
+        request: { gameId, visibility: data.visibility },
       })
       setCreateDialogOpen(false)
       reset()
@@ -146,8 +210,8 @@ export function LobbyPage() {
   const handleStartGame = async (lobbyId: string) => {
     if (!loggedInUser?.id) return
     try {
-      await startGame({ lobbyId, userId: loggedInUser.id })
-      navigate(`/play/${gameId}/${lobbyId}`)
+      const sessionId = await startGame({ lobbyId, userId: loggedInUser.id })
+      navigate(`/play/${gameId}/${lobbyId}?sessionId=${sessionId}`)
     } catch (err) {
       console.error('Failed to start game:', err)
     }
@@ -159,6 +223,49 @@ export function LobbyPage() {
       await deleteLobby({ lobbyId, userId: loggedInUser.id })
     } catch (err) {
       console.error('Failed to delete lobby:', err)
+    }
+  }
+
+  const handleLeaveLobby = async (lobbyId: string) => {
+    if (!loggedInUser?.id) return
+    try {
+      await leaveLobby({ lobbyId, userId: loggedInUser.id })
+    } catch (err) {
+      console.error('Failed to leave lobby:', err)
+    }
+  }
+
+  const handleInviteFriend = async (friendId: string) => {
+    if (!myLobby) return
+    try {
+      await inviteFriend({ lobbyId: myLobby.id, friendId })
+      setInvitedFriends(prev => new Set(prev).add(friendId))
+    } catch (err) {
+      console.error('Failed to invite friend:', err)
+    }
+  }
+
+  const handleAcceptInvitation = async (invitationId: string) => {
+    if (!invitationId) {
+      console.error('Cannot accept invitation: invitationId is undefined')
+      return
+    }
+    try {
+      await acceptInvitation(invitationId)
+    } catch (err) {
+      console.error('Failed to accept invitation:', err)
+    }
+  }
+
+  const handleDeclineInvitation = async (invitationId: string) => {
+    if (!invitationId) {
+      console.error('Cannot decline invitation: invitationId is undefined')
+      return
+    }
+    try {
+      await declineInvitation(invitationId)
+    } catch (err) {
+      console.error('Failed to decline invitation:', err)
     }
   }
 
@@ -194,7 +301,7 @@ export function LobbyPage() {
     )
   }
 
-  if (isLoading) {
+  if (isLoading || isCheckingOnLoad) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '80vh' }}>
         <CircularProgress size={60} />
@@ -213,7 +320,6 @@ export function LobbyPage() {
     )
   }
 
-  const myLobby = lobbies.find((l) => l.participants.includes(loggedInUser?.id || ''))
   const availableLobbies = lobbies.filter((l) => l.status === 'WAITING')
 
   return (
@@ -237,10 +343,10 @@ export function LobbyPage() {
           variant="contained"
           startIcon={isCheckingActiveSession ? <CircularProgress size={20} color="inherit" /> : <PlayArrow />}
           onClick={handlePlayNowClick}
-          disabled={isCheckingActiveSession}
+          disabled={isCheckingActiveSession || !!myLobby}
           sx={{ bgcolor: 'white', color: 'primary.main', '&:hover': { bgcolor: 'grey.100' } }}
         >
-          {isCheckingActiveSession ? 'Checking...' : 'Play Now'}
+          {isCheckingActiveSession ? 'Checking...' : myLobby ? 'Already in Lobby' : 'Play Now'}
         </Button>
       </Paper>
 
@@ -255,23 +361,50 @@ export function LobbyPage() {
           <Typography variant="h6" gutterBottom>
             Your Lobby
           </Typography>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2, flexWrap: 'wrap' }}>
             <Chip
               icon={<Group />}
               label={`${myLobby.currentPlayers}/${myLobby.maxPlayers} players`}
             />
             <Chip label={myLobby.status} color={myLobby.status === 'WAITING' ? 'warning' : 'success'} />
+            <Chip
+              icon={myLobby.visibility === 'PRIVATE' ? <Lock /> : <Public />}
+              label={myLobby.visibility === 'PRIVATE' ? 'Private' : 'Public'}
+              variant="outlined"
+              size="small"
+            />
           </Box>
-          {myLobby.createdBy === loggedInUser?.id && myLobby.status === 'WAITING' && (
-            <Button
-              variant="contained"
-              startIcon={<PlayArrow />}
-              onClick={() => handleStartGame(myLobby.id)}
-              disabled={myLobby.currentPlayers < myLobby.minPlayers}
-            >
-              Start Game
-            </Button>
-          )}
+          <Box sx={{ display: 'flex', gap: 2 }}>
+            {myLobby.createdBy === loggedInUser?.id && myLobby.status === 'WAITING' ? (
+              <>
+                <Button
+                  variant="contained"
+                  startIcon={<PlayArrow />}
+                  onClick={() => handleStartGame(myLobby.id)}
+                  disabled={myLobby.currentPlayers < myLobby.minPlayers}
+                >
+                  Start Game
+                </Button>
+                <Button
+                  variant="outlined"
+                  startIcon={<PersonAdd />}
+                  onClick={() => setInviteDialogOpen(true)}
+                >
+                  Invite Friend
+                </Button>
+              </>
+            ) : isInOthersLobby && myLobby.status === 'WAITING' ? (
+              <Button
+                variant="outlined"
+                color="error"
+                startIcon={<ExitToApp />}
+                onClick={() => handleLeaveLobby(myLobby.id)}
+                disabled={isLeaving}
+              >
+                {isLeaving ? 'Leaving...' : 'Leave Lobby'}
+              </Button>
+            ) : null}
+          </Box>
         </Paper>
       ) : (
         <Box sx={{ mb: 4 }}>
@@ -286,6 +419,43 @@ export function LobbyPage() {
         </Box>
       )}
 
+      {invitations.filter(inv => inv.invitationId && inv.status === 'PENDING').length > 0 && (
+        <Paper sx={{ p: 3, mb: 4 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+            <Mail color="primary" />
+            <Typography variant="h6">Pending Invitations</Typography>
+          </Box>
+          <List disablePadding>
+            {invitations.filter(inv => inv.invitationId && inv.status === 'PENDING').map((invitation) => (
+              <ListItem key={invitation.invitationId} divider sx={{ px: 0 }}>
+                <ListItemText
+                  primary={`Invitation to play ${invitation.gameName || 'game'}`}
+                  secondary={`From: ${invitation.inviterName || invitation.inviterId.slice(0, 8) + '...'}`}
+                />
+                <ListItemSecondaryAction>
+                  <IconButton
+                    color="success"
+                    onClick={() => handleAcceptInvitation(invitation.invitationId)}
+                    disabled={isAccepting || isDeclining}
+                    title="Accept"
+                  >
+                    <Check />
+                  </IconButton>
+                  <IconButton
+                    color="error"
+                    onClick={() => handleDeclineInvitation(invitation.invitationId)}
+                    disabled={isAccepting || isDeclining}
+                    title="Decline"
+                  >
+                    <Close />
+                  </IconButton>
+                </ListItemSecondaryAction>
+              </ListItem>
+            ))}
+          </List>
+        </Paper>
+      )}
+
       <Typography variant="h6" gutterBottom>
         Available Lobbies
       </Typography>
@@ -298,7 +468,14 @@ export function LobbyPage() {
               return (
                 <ListItem key={lobby.id} divider>
                   <ListItemText
-                    primary={isMyLobby ? 'Your Lobby' : `Lobby by ${lobby.createdBy.slice(0, 8)}...`}
+                    primary={
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        {isMyLobby ? 'Your Lobby' : `Lobby by ${lobby.createdBy.slice(0, 8)}...`}
+                        {lobby.visibility === 'PRIVATE' && (
+                          <Chip icon={<Lock />} label="Private" size="small" variant="outlined" sx={{ height: 20 }} />
+                        )}
+                      </Box>
+                    }
                     secondary={`${lobby.currentPlayers}/${lobby.maxPlayers} players`}
                   />
                   <ListItemSecondaryAction>
@@ -335,12 +512,32 @@ export function LobbyPage() {
         </Paper>
       )}
 
-      <Dialog open={createDialogOpen} onClose={() => setCreateDialogOpen(false)}>
+      <Dialog open={createDialogOpen} onClose={() => setCreateDialogOpen(false)} maxWidth="xs" fullWidth>
         <form onSubmit={handleSubmit(onSubmit)}>
           <DialogTitle>Create Lobby</DialogTitle>
           <DialogContent>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-              Create a lobby for {game?.title}. Other players can join and you can start the game when ready.
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 1, mb: 3 }}>
+              Create a lobby for {game?.title}. Choose visibility to control who can join.
+            </Typography>
+            <Typography variant="subtitle2" sx={{ mb: 1 }}>
+              Visibility
+            </Typography>
+            <Controller
+              name="visibility"
+              control={createLobbyControl}
+              render={({ field }) => (
+                <ToggleButtonGroup {...field} exclusive fullWidth>
+                  <ToggleButton value="PUBLIC">
+                    <Public sx={{ mr: 1 }} /> Public
+                  </ToggleButton>
+                  <ToggleButton value="PRIVATE">
+                    <Lock sx={{ mr: 1 }} /> Private
+                  </ToggleButton>
+                </ToggleButtonGroup>
+              )}
+            />
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+              Public lobbies are visible to everyone. Private lobbies are invite-only.
             </Typography>
           </DialogContent>
           <DialogActions>
@@ -418,6 +615,46 @@ export function LobbyPage() {
             </Button>
           </DialogActions>
         </form>
+      </Dialog>
+
+      <Dialog open={inviteDialogOpen} onClose={() => setInviteDialogOpen(false)} maxWidth="xs" fullWidth>
+        <DialogTitle>Invite Friend</DialogTitle>
+        <DialogContent>
+          {friendships.length > 0 ? (
+            <List>
+              {friendships.map((friendship) => {
+                const isInvited = invitedFriends.has(friendship.friendId)
+                return (
+                  <ListItem key={friendship.id} divider>
+                    <ListItemText
+                      primary={friendship.friendUsername}
+                      secondary={`${friendship.friendFirstName} ${friendship.friendLastName}`}
+                    />
+                    <ListItemSecondaryAction>
+                      <Button
+                        variant={isInvited ? 'contained' : 'outlined'}
+                        size="small"
+                        color={isInvited ? 'success' : 'primary'}
+                        startIcon={isInvited ? <Check /> : <PersonAdd />}
+                        onClick={() => handleInviteFriend(friendship.friendId)}
+                        disabled={isInviting || isInvited}
+                      >
+                        {isInvited ? 'Invited' : isInviting ? 'Inviting...' : 'Invite'}
+                      </Button>
+                    </ListItemSecondaryAction>
+                  </ListItem>
+                )
+              })}
+            </List>
+          ) : (
+            <Typography color="text.secondary" sx={{ py: 2, textAlign: 'center' }}>
+              No friends to invite. Add friends first!
+            </Typography>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setInviteDialogOpen(false)}>Close</Button>
+        </DialogActions>
       </Dialog>
     </Container>
   )

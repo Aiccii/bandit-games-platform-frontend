@@ -2,13 +2,23 @@ import api from './api'
 import type { GameSession, CreateSessionRequest, TicTacToeMove, TicTacToeState, MoveResponse } from '../model/GameSession'
 
 export const createSession = async (request: CreateSessionRequest): Promise<GameSession> => {
-  const response = await api.post<GameSession>('/api/sessions', request)
-  return response.data
+  const response = await api.post('/api/sessions', request)
+  const data = response.data
+  // Backend might return sessionId instead of id - normalize it
+  return {
+    ...data,
+    id: data.id || data.sessionId,
+  } as GameSession
 }
 
 export const getSession = async (sessionId: string): Promise<GameSession> => {
-  const response = await api.get<GameSession>(`/api/sessions/${sessionId}`)
-  return response.data
+  const response = await api.get(`/api/sessions/${sessionId}`)
+  const data = response.data
+  // Backend might return sessionId instead of id - normalize it
+  return {
+    ...data,
+    id: data.id || data.sessionId,
+  } as GameSession
 }
 
 export const getGameState = async (sessionId: string): Promise<TicTacToeState> => {
@@ -22,7 +32,12 @@ export const getActiveSession = async (userId: string): Promise<GameSession | nu
   if (!response.data) {
     return null
   }
-  return response.data as GameSession
+  const data = response.data
+  // Backend might return sessionId instead of id - normalize it
+  return {
+    ...data,
+    id: data.id || data.sessionId,
+  } as GameSession
 }
 
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))

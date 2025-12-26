@@ -9,12 +9,12 @@ import {
 } from '../services/lobbyService'
 import type { CreateLobbyRequest } from '../model/Lobby'
 
-export const useLobby = (gameId: string) => {
+export const useLobby = (gameId: string, userId?: string) => {
   const queryClient = useQueryClient()
 
   const lobbiesQuery = useQuery({
-    queryKey: ['lobbies', gameId],
-    queryFn: () => getLobbiesForGame(gameId),
+    queryKey: ['lobbies', gameId, userId],
+    queryFn: () => getLobbiesForGame(gameId, userId),
     enabled: !!gameId,
     refetchInterval: 3000,
   })
@@ -67,6 +67,7 @@ export const useLobby = (gameId: string) => {
     deleteLobby: deleteLobbyMutation.mutateAsync,
     isCreating: createLobbyMutation.isPending,
     isJoining: joinLobbyMutation.isPending,
+    isLeaving: leaveLobbyMutation.isPending,
     isDeleting: deleteLobbyMutation.isPending,
   }
 }

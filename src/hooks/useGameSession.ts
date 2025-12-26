@@ -2,13 +2,17 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createSession, getSession, getGameState, makeMove } from '../services/gameSessionService'
 import type { TicTacToeMove, CreateSessionRequest } from '../model/GameSession'
 
-export const useGameSession = (sessionId: string) => {
+export const useGameSession = (sessionId: string | undefined | null) => {
   const queryClient = useQueryClient()
+  const validSessionId = sessionId && sessionId.length > 0 ? sessionId : null
 
   const sessionQuery = useQuery({
-    queryKey: ['session', sessionId],
-    queryFn: () => getSession(sessionId),
-    enabled: !!sessionId,
+    queryKey: ['session', validSessionId],
+    queryFn: () => {
+      if (!validSessionId) throw new Error('No valid session ID')
+      return getSession(validSessionId)
+    },
+    enabled: !!validSessionId,
     refetchInterval: (query) => {
       const data = query.state.data
       // Keep polling while waiting for players OR waiting for externalGameId to be set
@@ -21,22 +25,27 @@ export const useGameSession = (sessionId: string) => {
   const canFetchState = !!sessionQuery.data
 
   const stateQuery = useQuery({
-    queryKey: ['gameState', sessionId],
-    queryFn: () => getGameState(sessionId),
-    enabled: !!sessionId && canFetchState,
+    queryKey: ['gameState', validSessionId],
+    queryFn: () => {
+      if (!validSessionId) throw new Error('No valid session ID')
+      return getGameState(validSessionId)
+    },
+    enabled: !!validSessionId && canFetchState,
     retry: 3,
     retryDelay: 500,
     refetchInterval: (query) => {
       const data = query.state.data
       // Keep polling if no data yet (waiting for backend to create game)
-      if (!data) return 2500
+      if (!data) return 1000
       // Stop polling if winner is set (game over)
       if (data.winner != null) return false
       // Stop polling if game is over (x_wins, o_wins, draw)
       if (data.gameStatus && data.gameStatus !== 'ongoing') return false
       // Keep polling if gameStatus is null or ongoing
-      if (!sessionId || !canFetchState) return false
-      return 2500 // Poll every 2.5 seconds for game state
+      if (!validSessionId || !canFetchState) return false
+      // Poll every 1 second for PvP, 2.5 seconds for AI games
+      const isPvP = sessionQuery.data?.gameMode === 'pvp'
+      return isPvP ? 1000 : 2500
     },
   })
 
@@ -48,14 +57,16 @@ export const useGameSession = (sessionId: string) => {
   })
 
   const moveMutation = useMutation({
-    mutationFn: ({ playerId, move }: { playerId: string; move: TicTacToeMove }) =>
-      makeMove(sessionId, playerId, move),
+    mutationFn: ({ playerId, move }: { playerId: string; move: TicTacToeMove }) => {
+      if (!validSessionId) throw new Error('No valid session ID')
+      return makeMove(validSessionId, playerId, move)
+    },
     onSuccess: () => {
       console.log('Move successful, refetching game state...')
       // Don't set query data from move response - it may not contain full game state
       // Instead, refetch to get the latest state including AI's move
       const refetch = () => {
-        queryClient.refetchQueries({ queryKey: ['gameState', sessionId] })
+        queryClient.refetchQueries({ queryKey: ['gameState', validSessionId] })
       }
       // Refetch immediately and then poll for AI's response
       refetch()

@@ -61,7 +61,7 @@ export function PlayPage() {
     isCreating,
     makeMove,
     isMoving,
-  } = useGameSession(sessionId || '')
+  } = useGameSession(sessionId)
 
   useEffect(() => {
     // Show game over modal when gameStatus is terminal OR winner is set
@@ -115,8 +115,17 @@ export function PlayPage() {
 
   const handleCellClick = async (row: number, col: number) => {
     if (!loggedInUser?.id || !sessionId || isMoving) return
-    if (isGameOver) return
     if (!gameState?.board) return // Guard against undefined gameState
+
+    // Check if game is over
+    const gameOver = (gameState?.gameStatus != null && gameState.gameStatus !== 'ongoing') || gameState?.winner != null
+    if (gameOver) return
+
+    // Check if it's my turn
+    const mySymbol = getPlayerSymbol()
+    if (gameState?.currentTurn !== mySymbol) return
+
+    // Check if cell is empty
     const cell = gameState.board[row]?.[col]
     if (cell !== null && cell !== '' && cell !== undefined) return
 
@@ -126,6 +135,22 @@ export function PlayPage() {
     } catch (err) {
       console.error('Failed to make move:', err)
     }
+  }
+
+  // Determine player symbol:
+  // - For PvP: first participant is X, second is O
+  // - For AI/ML: use the selected symbol from session or local state
+  const getPlayerSymbol = (): PlayerSymbol | undefined => {
+    if (localPlayerSymbol) return localPlayerSymbol
+
+    // For PvP lobby games, determine symbol by position in participants array
+    if (session?.gameMode === 'pvp' && session.participants && loggedInUser?.id) {
+      const playerIndex = session.participants.indexOf(loggedInUser.id)
+      if (playerIndex === 0) return 'X'
+      if (playerIndex === 1) return 'O'
+    }
+
+    return gameState?.playerSymbol as PlayerSymbol | undefined || session?.playerSymbol
   }
 
   if (!isAuthenticated()) {
@@ -175,7 +200,7 @@ export function PlayPage() {
     [null, null, null],
   ]
 
-  const playerSymbol = localPlayerSymbol || gameState?.playerSymbol || session?.playerSymbol
+  const playerSymbol = getPlayerSymbol()
   const aiDifficulty = localAiDifficulty || gameState?.aiDifficulty || session?.aiDifficulty
 
   const isGameOver = (gameState?.gameStatus != null && gameState.gameStatus !== 'ongoing') || gameState?.winner != null
@@ -225,6 +250,7 @@ export function PlayPage() {
           {board.map((row, rowIndex) =>
             row.map((cell, colIndex) => {
               const isEmpty = !cell || cell === '' || cell === null
+              const canClick = isEmpty && !isGameOver && isMyTurn
               return (
                 <Box
                   key={`${rowIndex}-${colIndex}`}
@@ -237,12 +263,15 @@ export function PlayPage() {
                     justifyContent: 'center',
                     bgcolor: 'grey.100',
                     borderRadius: 2,
-                    cursor: isEmpty && !isGameOver && isMyTurn ? 'pointer' : 'default',
+                    border: '2px solid transparent',
+                    cursor: canClick ? 'pointer' : 'default',
                     transition: 'all 0.2s',
-                    '&:hover': {
-                      bgcolor: isEmpty && !isGameOver && isMyTurn ? 'grey.200' : 'grey.100',
-                      transform: isEmpty && !isGameOver && isMyTurn ? 'scale(1.05)' : 'none',
-                    },
+                    '&:hover': canClick ? {
+                      bgcolor: 'grey.200',
+                      transform: 'scale(1.05)',
+                      borderColor: playerSymbol === 'X' ? 'primary.main' : 'error.main',
+                      boxShadow: 3,
+                    } : {},
                     fontSize: '2.5rem',
                     fontWeight: 'bold',
                     color: cell === 'X' ? 'primary.main' : 'error.main',
