@@ -113,7 +113,8 @@ export default function SecurityContextProvider({ children }: PropsWithChildren)
   }
 
   function hasRole(role: string) {
-    return loggedInUser?.roles.includes(role) || false
+    const roleLower = role.toLowerCase()
+    return loggedInUser?.roles.some(r => r.toLowerCase() === roleLower) || false
   }
 
   return (
