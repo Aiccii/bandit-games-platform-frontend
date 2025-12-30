@@ -154,7 +154,15 @@ export function GameDetailsPage() {
           variant="contained"
           size="large"
           startIcon={<PlayArrow />}
-          onClick={() => navigate(`/lobby/${game.id}`)}
+          onClick={() => {
+            // TicTacToe is internal (lobby), Chess is external (direct redirect)
+            const isInternalGame = game.title.toLowerCase().includes('tictactoe')
+            if (!isInternalGame && game.frontendUrl) {
+              window.location.href = game.frontendUrl
+            } else {
+              navigate(`/lobby/${game.id}`)
+            }
+          }}
         >
           Play Now
         </Button>

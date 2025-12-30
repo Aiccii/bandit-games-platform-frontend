@@ -174,7 +174,19 @@ export function GamesListPage() {
                         <Button size="small" onClick={() => navigate(`/games/${game.id}`)}>
                           Details
                         </Button>
-                        <Button size="small" variant="contained" onClick={() => navigate(`/lobby/${game.id}`)}>
+                        <Button
+                          size="small"
+                          variant="contained"
+                          onClick={() => {
+                            // TicTacToe is internal (lobby), Chess is external (direct redirect)
+                            const isInternalGame = game.title.toLowerCase().includes('tictactoe')
+                            if (!isInternalGame && game.frontendUrl) {
+                              window.location.href = game.frontendUrl
+                            } else {
+                              navigate(`/lobby/${game.id}`)
+                            }
+                          }}
+                        >
                           Play
                         </Button>
                       </CardActions>

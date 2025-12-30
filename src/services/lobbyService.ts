@@ -20,18 +20,19 @@ export const leaveLobby = async (lobbyId: string, userId: string): Promise<void>
   await api.post(`/lobbies/${lobbyId}/leave?userId=${userId}`)
 }
 
-type StartGameResponse = {
+export type StartGameResponse = {
   lobbyId: string
   gameId: string
   sessionId: string
   participants: string[]
   status: string
   message: string
+  frontendUrl: string | null
 }
 
-export const startGame = async (lobbyId: string, userId: string): Promise<string> => {
+export const startGame = async (lobbyId: string, userId: string): Promise<StartGameResponse> => {
   const response = await api.post<StartGameResponse>(`/api/lobbies/${lobbyId}/start?userId=${userId}`)
-  return response.data.sessionId
+  return response.data
 }
 
 export const inviteToLobby = async (lobbyId: string, inviterId: string, friendId: string): Promise<void> => {

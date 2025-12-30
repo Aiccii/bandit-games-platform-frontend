@@ -16,7 +16,7 @@ export const useLobby = (gameId: string, userId?: string) => {
     queryKey: ['lobbies', gameId, userId],
     queryFn: () => getLobbiesForGame(gameId, userId),
     enabled: !!gameId,
-    refetchInterval: 3000,
+    refetchInterval: 1500,
   })
 
   const createLobbyMutation = useMutation({

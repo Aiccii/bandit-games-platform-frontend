@@ -6,6 +6,7 @@ export type Game = {
   gameType: string
   hasAi: boolean
   aiLevels?: string[]
+  frontendUrl?: string | null
 }
 
 export type CreateGameRequest = {

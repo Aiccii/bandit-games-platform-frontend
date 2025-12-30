@@ -104,7 +104,19 @@ export function LobbyPage() {
       try {
         const activeSession = await getActiveSession(userId)
         if (activeSession) {
-          navigate(`/play/${gameId}/${activeSession.lobbyId}?sessionId=${activeSession.id}`, { replace: true })
+          // Check if this is an external game
+          if (game?.frontendUrl) {
+            // External game (e.g., Chess) - redirect to external frontend
+            const params = new URLSearchParams({
+              sessionId: activeSession.id,
+              odId: activeSession.gameId,
+              odUserId: userId,
+            })
+            window.location.href = `${game.frontendUrl}?${params}`
+          } else {
+            // Internal game (TicTacToe) - navigate to PlayPage
+            navigate(`/play/${gameId}/${activeSession.lobbyId}?sessionId=${activeSession.id}`, { replace: true })
+          }
         }
       } catch (err) {
         console.error('Failed to poll active session:', err)
@@ -113,7 +125,7 @@ export function LobbyPage() {
 
     const intervalId = setInterval(pollActiveSession, 1000)
     return () => clearInterval(intervalId)
-  }, [isInOthersLobby, loggedInUser?.id, gameId, navigate])
+  }, [isInOthersLobby, loggedInUser?.id, gameId, game?.frontendUrl, navigate])
 
   const {
     control: createLobbyControl,
@@ -210,8 +222,23 @@ export function LobbyPage() {
   const handleStartGame = async (lobbyId: string) => {
     if (!loggedInUser?.id) return
     try {
-      const sessionId = await startGame({ lobbyId, userId: loggedInUser.id })
-      navigate(`/play/${gameId}/${lobbyId}?sessionId=${sessionId}`)
+      const response = await startGame({ lobbyId, userId: loggedInUser.id })
+
+      // Use frontendUrl from response, or fall back to game details
+      const externalUrl = response.frontendUrl || game?.frontendUrl
+
+      if (externalUrl) {
+        // External game (e.g., Chess) - redirect to external frontend
+        const params = new URLSearchParams({
+          sessionId: response.sessionId,
+          odId: response.gameId,
+          odUserId: loggedInUser.id,
+        })
+        window.location.href = `${externalUrl}?${params}`
+      } else {
+        // Internal game (TicTacToe) - navigate to PlayPage
+        navigate(`/play/${gameId}/${lobbyId}?sessionId=${response.sessionId}`)
+      }
     } catch (err) {
       console.error('Failed to start game:', err)
     }

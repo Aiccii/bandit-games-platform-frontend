@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useForm, Controller } from 'react-hook-form'
 import {
@@ -20,10 +20,11 @@ import {
   ToggleButtonGroup,
   ToggleButton,
 } from '@mui/material'
-import { ArrowBack, Refresh, SmartToy, Person, Psychology } from '@mui/icons-material'
+import { ArrowBack, Refresh, SmartToy, Person, Psychology, EmojiEvents } from '@mui/icons-material'
 import { useGameSession } from '../hooks/useGameSession'
 import { useSecurity } from '../hooks/useSecurity'
 import { createLobby } from '../services/lobbyService'
+import { getUserAchievementsForGame } from '../services/achievementService'
 import type { GameMode, AIDifficulty, PlayerSymbol } from '../model/GameSession'
 
 type GameSetupForm = {
@@ -44,6 +45,8 @@ export function PlayPage() {
   const [localPlayerSymbol, setLocalPlayerSymbol] = useState<PlayerSymbol>()
   const [localAiDifficulty, setLocalAiDifficulty] = useState<AIDifficulty>()
   const [gameOverModalOpen, setGameOverModalOpen] = useState(false)
+  const initialAchievementCount = useRef<number | null>(null)
+  const [newAchievements, setNewAchievements] = useState<number>(0)
 
   useEffect(() => {
     if (urlSessionId) {
@@ -72,6 +75,47 @@ export function PlayPage() {
       setGameOverModalOpen(true)
     }
   }, [gameState?.gameStatus, gameState?.winner])
+
+  // Poll achievements for ~10 seconds after game ends to detect new unlocks
+  useEffect(() => {
+    if (!gameOverModalOpen || !loggedInUser?.id || !gameId) return
+
+    const userId = loggedInUser.id
+    const currentGameId = gameId
+    let pollCount = 0
+    const maxPolls = 5 // 5 polls * 2 seconds = 10 seconds
+
+    const pollAchievements = async () => {
+      try {
+        const data = await getUserAchievementsForGame(userId, currentGameId)
+        const currentCount = data.unlockedAchievements?.length || 0
+
+        // Store initial count on first poll
+        if (initialAchievementCount.current === null) {
+          initialAchievementCount.current = currentCount
+        } else if (currentCount > initialAchievementCount.current) {
+          // New achievements unlocked
+          setNewAchievements(currentCount - initialAchievementCount.current)
+        }
+      } catch (err) {
+        console.error('Failed to poll achievements:', err)
+      }
+    }
+
+    // Initial fetch
+    pollAchievements()
+
+    const intervalId = setInterval(() => {
+      pollCount++
+      if (pollCount >= maxPolls) {
+        clearInterval(intervalId)
+        return
+      }
+      pollAchievements()
+    }, 2000)
+
+    return () => clearInterval(intervalId)
+  }, [gameOverModalOpen, loggedInUser?.id, gameId])
 
   const { control, watch, handleSubmit } = useForm<GameSetupForm>({
     defaultValues: {
@@ -379,6 +423,14 @@ export function PlayPage() {
               </Typography>
             )}
           </Box>
+          {newAchievements > 0 && (
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1, color: 'warning.main' }}>
+              <EmojiEvents />
+              <Typography variant="body1" fontWeight="medium">
+                {newAchievements} new achievement{newAchievements > 1 ? 's' : ''} unlocked!
+              </Typography>
+            </Box>
+          )}
         </DialogContent>
         <DialogActions sx={{ justifyContent: 'center', pb: 3, gap: 1 }}>
           <Button
@@ -397,6 +449,8 @@ export function PlayPage() {
               setGameOverModalOpen(false)
               setSessionId(null)
               setSetupOpen(true)
+              setNewAchievements(0)
+              initialAchievementCount.current = null
             }}
           >
             Play Again

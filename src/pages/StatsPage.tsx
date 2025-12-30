@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Box,
@@ -60,7 +60,14 @@ export function StatsPage() {
   const [selectedGameId, setSelectedGameId] = useState<string>('')
   const [selectedMode, setSelectedMode] = useState<string>('all')
 
-  const gameMode = selectedMode === 'all' ? undefined : (selectedMode as GameMode)
+  // Find the selected game to check if it's external (Chess) or internal (TicTacToe)
+  const selectedGame = games?.find((g) => g.id === selectedGameId)
+  const isInternalGame = selectedGame?.title.toLowerCase().includes('tictactoe')
+  const isExternalGame = !isInternalGame && !!selectedGame?.frontendUrl
+
+  // For external games (Chess), force PvP mode
+  const effectiveMode = isExternalGame ? 'pvp' : selectedMode
+  const gameMode = effectiveMode === 'all' ? undefined : (effectiveMode as GameMode)
 
   const {
     stats,
@@ -69,9 +76,11 @@ export function StatsPage() {
   } = usePlayerStats(loggedInUser?.id || '', selectedGameId, gameMode)
 
   // Auto-select first game when games load
-  if (games && games.length > 0 && !selectedGameId) {
-    setSelectedGameId(games[0].id)
-  }
+  useEffect(() => {
+    if (games && games.length > 0 && !selectedGameId) {
+      setSelectedGameId(games[0].id)
+    }
+  }, [games, selectedGameId])
 
   if (!isAuthenticated()) {
     return (
@@ -164,31 +173,33 @@ export function StatsPage() {
           <Alert severity="info">Please select a game to view statistics</Alert>
         ) : (
           <>
-            {/* Game Mode Tabs */}
-            <Box sx={{ mb: 4 }}>
-              <Tabs
-                value={selectedMode}
-                onChange={(_, newValue) => setSelectedMode(newValue)}
-                sx={{
-                  '& .MuiTab-root': {
-                    fontWeight: 600,
-                    textTransform: 'none',
-                    minHeight: 48,
-                  },
-                  '& .Mui-selected': {
-                    color: '#6366f1',
-                  },
-                  '& .MuiTabs-indicator': {
-                    backgroundColor: '#6366f1',
-                  },
-                }}
-              >
-                <Tab icon={<SportsEsports />} iconPosition="start" label="Overall" value="all" />
-                <Tab icon={<People />} iconPosition="start" label="vs Player" value="pvp" />
-                <Tab icon={<SmartToy />} iconPosition="start" label="vs AI" value="pvai" />
-                <Tab icon={<Psychology />} iconPosition="start" label="vs ML" value="pvml" />
-              </Tabs>
-            </Box>
+            {/* Game Mode Tabs - Only show for internal games (TicTacToe) */}
+            {!isExternalGame && (
+              <Box sx={{ mb: 4 }}>
+                <Tabs
+                  value={selectedMode}
+                  onChange={(_, newValue) => setSelectedMode(newValue)}
+                  sx={{
+                    '& .MuiTab-root': {
+                      fontWeight: 600,
+                      textTransform: 'none',
+                      minHeight: 48,
+                    },
+                    '& .Mui-selected': {
+                      color: '#6366f1',
+                    },
+                    '& .MuiTabs-indicator': {
+                      backgroundColor: '#6366f1',
+                    },
+                  }}
+                >
+                  <Tab icon={<SportsEsports />} iconPosition="start" label="Overall" value="all" />
+                  <Tab icon={<People />} iconPosition="start" label="vs Player" value="pvp" />
+                  <Tab icon={<SmartToy />} iconPosition="start" label="vs AI" value="pvai" />
+                  <Tab icon={<Psychology />} iconPosition="start" label="vs ML" value="pvml" />
+                </Tabs>
+              </Box>
+            )}
 
             {statsLoading ? (
               <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
@@ -226,7 +237,7 @@ export function StatsPage() {
                       </Box>
                       <Box sx={{ flex: 1 }}>
                         <Typography variant="h5" sx={{ fontWeight: 700, color: '#1e293b', mb: 0.5 }}>
-                          {gameModeLabels[selectedMode]} Performance
+                          {isExternalGame ? 'PvP' : gameModeLabels[selectedMode]} Performance
                         </Typography>
                         <Typography variant="body1" color="text.secondary">
                           {stats.gamesPlayed} games played
